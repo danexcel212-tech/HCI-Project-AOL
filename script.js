@@ -20,3 +20,5 @@ function closeModal() {
 document.getElementById('open-login').addEventListener('click', () => openModal('login'));
 document.getElementById('open-signup').addEventListener('click', () => openModal('signup'));
 document.getElementById('modal-close').addEventListener('click', closeModal);
+modal.addEventListener('click', e => {if (e.target == modal) closeModal(); });
+document.addEventListener('keydown', e => {if (e.key === 'Escape') closeModal(); });
