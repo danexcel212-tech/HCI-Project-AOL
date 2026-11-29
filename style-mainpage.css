@@ -9,6 +9,7 @@ body {
     background-color: #0A121D;
     margin: 0;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    min-height: calc(100vh / 0.8);
 }
 
 .logo {
@@ -130,7 +131,7 @@ nav {
     flex-direction: column;
     padding: 20px;
     border-right: 2px solid rgb(38, 44, 69);
-    max-width: 30%;
+    min-width: 15%;
 }
 
 .middlebar {
@@ -142,6 +143,7 @@ nav {
 .feed {
     flex: 1;
     padding: 20px;
+    min-width: 0;
 }
 
 .tabs {
@@ -233,4 +235,56 @@ nav {
 
 .grey {
     background-color: grey;
+}
+.tags_box {
+    background-color: #0A121D;
+    border: 2px solid rgb(38, 44, 69);
+    border-radius: 14px;
+    padding: 25px 30px;
+
+    width: 400px;          
+    box-sizing: border-box;  
+
+    display: flex;
+    flex-wrap: wrap;         
+    gap: 20px 10px;          
+    align-items: flex-start;
+}
+
+.language_tag {
+    flex: 0 0 auto;
+    padding: 0 20px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 13px;
+    color: #000;
+}
+
+.c          { background: #555555; color: #fff; }
+.csharp     { background: #178600; color: #fff; }
+.cpp        { background: #f34b7d; color: #000; }
+.python     { background: #3572a5; color: #fff; }
+.java       { background: #b07219; color: #fff; }
+.javascript { background: #f1e05a; color: #000; }
+.php        { background: #4f5d95; color: #fff; }
+.rust       { background: #dea584; color: #000; }
+.typescript { background: #3178c6; color: #fff; }
+.perl       { background: #0298c3; color: #fff; }
+.ruby       { background: #701516; color: #fff; }
+.swift      { background: #f05138; color: #fff; }
+.sql        { background: #e38c00; color: #000; }
+
+.right_sidebar {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start; 
+    padding: 20px;
+    border-left: 2px solid rgb(38, 44, 69);
+    min-width: 15%;
 }
