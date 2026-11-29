@@ -40,8 +40,8 @@
             </div>
         </div>
         <div class = account-buttons> 
-        <div class = tab> Log In </div>
-        <div class = tab> Sign Up </div>
+            <button class = tab id="openLogin"> Log In </button>
+            <button class = tab id="openSignup"> Sign Up </button>
         </div>
     </header>
     <div class="middlebar">
@@ -166,5 +166,31 @@
         </div>
 
     </div>
+    <div class = "modal-overlay" id="modal" hidden>
+        <div class="modal-box">
+            <button class="modal-close" id="modal-close">TEST</button>
+            
+            <form id="login-form">
+                <h2>Log In</h2>
+                <input type="email" id="login-email" placeholder="Email" required>
+                <input type="password" id="login-password" placeholder="Password" required>
+                <p class="form-error" id="login-error"></p>
+                <button type="submit" class="submit-button">Log In</button>
+                <p class= "switch-text">No account? Sign Up!</p>
+            </form>
+
+            <form id="signup-form">
+                <h2>Sign Up</h2>
+                <input type="username" id="signup-username" placeholder="Username" required minlength="3">
+                <input type="email" id="signup-email" placeholder="Email" required>
+                <input type="password" id="signup-password" placeholder="Password" required>
+                <input type="password" id="signup-password2" placeholdern="Confirm Password" required>
+                <p class="form-error" id="signup-error"></p>
+                <button type="submit" class="submit-button">Create Account</button>
+                <p class="switch-text">Already have an account? Log In!</p>
+            </form>
+        </div>
+    </div>
+    <script src="script.js"></script>
 </body>
 </html>
