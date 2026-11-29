@@ -1,3 +1,7 @@
+html {
+    zoom: 0.80;
+}
+
 body {
     display: flex;
     flex-direction: column;
@@ -11,17 +15,25 @@ body {
     width: auto;
     height: 100px;
     margin-left: 50px;
-    margin-right: 50px;
 }
 
 header {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr minmax(300px, 600px) 1fr;
+    align-items: center;
     border-bottom: 2px solid rgb(38, 44, 69);
+}
+
+.account-buttons {
+    display: flex;
+    gap: 5px;
+    justify-self: end;
+    margin-right: 50px;
 }
 
 .sidebarlink {
     color: rgb(228, 228, 228);
-    font-size: 32px;
+    font-size: 20px;
     text-decoration: none;
     align-items: center;
     justify-content: center;  
@@ -41,10 +53,10 @@ header {
 }
 
 .sidebarbutton {
-    min-width: 30vh;
+    width: 220px;
     background-color: #0A121D;
     border-radius: 10px;
-    padding: 10;
+    padding: 10px;
 }
 
 
@@ -53,9 +65,7 @@ header {
     display: flex;
     border: none;
     align-self: center;
-    height: auto;
-    width: 70%;
-    margin-left: 50px;
+    width: 100%;
     margin-bottom: 15px;
     background-color: #353c47;
     border-radius: 8px;
@@ -69,7 +79,7 @@ header {
     border: none;
     outline: none;
     color: #ffffff;
-    font-size: 30px;
+    font-size: 20px;
     padding: 4px;
 }
 
@@ -129,10 +139,6 @@ nav {
     flex-direction: row;
 }
 
-.sidebarbutton {
-    min-width: 30vh;
-}
-
 .feed {
     flex: 1;
     padding: 20px;
@@ -161,6 +167,17 @@ nav {
     border-radius: 10px;
     padding: 14px;
     max-width: 700px;
+    margin: 5px;
+}
+
+.post:hover {
+    background-color: #353c47;
+}
+
+.postlink {
+    display: block;
+    text-decoration: none;
+    max-width: 700px;
 }
 
 .postbody {
@@ -179,4 +196,41 @@ nav {
 .postbody p {
     color: #a8b0bd;
     font-size: 14px;
+}
+
+.tab:hover {
+    color:  #ffffff;
+    background-color:  #353c47;
+}
+
+.bytagtitle {
+    color: #8b95a5;
+}
+
+.tag { 
+    display: inline-block;
+    width:12px;
+    height:12px;
+    border-radius: 50%;
+
+}
+
+.red {
+    background-color: red;
+}
+
+.blue {
+    background-color: blue;
+}
+
+.purple {
+    background-color: purple;
+}
+
+.orange {
+    background-color: orange;
+}
+
+.grey {
+    background-color: grey;
 }
