@@ -288,3 +288,91 @@ nav {
     border-left: 2px solid rgb(38, 44, 69);
     min-width: 15%;
 }
+
+
+.modal-overlay {
+    position: fixed;
+    inset:0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+
+
+.modal-box {
+    position: relative;
+    width: 300px;
+    background-color: #0D1723;
+    border: 2px solid rgb(38, 44, 69);
+    border-radius:8px;
+    padding: 30px;
+    color: rgb(228, 228, 228)
+}
+
+.modal-box h2 {
+    margin-top: 0;
+}
+
+.modal-box input {
+    display: block;
+    width: 100%;
+    margin-bottom: 12px;
+    padding: 12px;
+    background-color:  #353c47;
+    border: 2px solid rgb(38, 44, 69);
+    border-radius: 8px;
+    color:white;
+}
+
+.modal-box input:focus {
+    border-color: gold;
+}
+
+.modal-close {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: transparent;
+    border: none;
+    color:  #353c47;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.modal-close:hover {
+    color: white;
+}
+
+.submit-button {
+    width: 100%;
+    padding: 12px;
+    background-color: #353c47;
+    color:grey;
+    border: none;
+    border-radius: 8px;
+    font-size: 18px;
+}
+
+form:has(input:valid) .submit-button {
+    background-color: #2b7fff ;
+    color: white;
+}
+
+.switch-text {
+    font-size: 14px;
+    color: white;
+    text-align: center;
+}
+
+.switch-text a {
+    color: #2b7fff
+}
+
+.form-error {
+    color: rgb(255, 59, 59);
+    font-size: 14px;
+    min-height: 18px;
+    margin: 0 0 10px;
+}
