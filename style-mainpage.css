@@ -296,6 +296,7 @@ nav {
     display: flex;
     align-items: center;
     justify-content: center;
+    backdrop-filter: blur(6px);
     z-index: 100;
 }
 
