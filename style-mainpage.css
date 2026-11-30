@@ -267,17 +267,17 @@ nav {
 
 .c          { background: #555555; color: #fff; }
 .csharp     { background: #178600; color: #fff; }
-.cpp        { background: #f34b7d; color: #000; }
+.cpp        { background: #f34b7d; color: #fff; }
 .python     { background: #3572a5; color: #fff; }
 .java       { background: #b07219; color: #fff; }
-.javascript { background: #f1e05a; color: #000; }
+.javascript { background: #f1e05a; color: #fff; }
 .php        { background: #4f5d95; color: #fff; }
-.rust       { background: #dea584; color: #000; }
+.rust       { background: #dea584; color: #fff; }
 .typescript { background: #3178c6; color: #fff; }
 .perl       { background: #0298c3; color: #fff; }
 .ruby       { background: #701516; color: #fff; }
 .swift      { background: #f05138; color: #fff; }
-.sql        { background: #e38c00; color: #000; }
+.sql        { background: #e38c00; color: #fff; }
 
 .right_sidebar {
     box-sizing: border-box;
