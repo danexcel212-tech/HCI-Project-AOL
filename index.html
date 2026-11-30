@@ -14,6 +14,7 @@
     <link href="https://cdn.boxicons.com/3.0.8/fonts/brands/boxicons-brands.min.css" rel="stylesheet">
 </head>
 <body>
+    <script src="markdown.js"></script>
     <header>
         <a href = "index.html">
             <img src="asset/findit_logo_only.png" alt="FindIt" class="logo">
@@ -124,6 +125,10 @@
                 <div class="postbody">
                     <small>kairiu · 2h ago</small>
                     <h2>Need help with dynamic programming approach</h2>
+                    <div class="post_tags">
+                        <div class="language_tag_in_post c">C</div>
+                        <div class="language_tag_in_post cpp">C++</div>
+                    </div>
                     <p>I'm trying to solve the classic "Longest Increasing Subsequence" problem, but my approach is giving TLE...</p>
                 </div>
             </div>
@@ -192,5 +197,10 @@
         </div>
     </div>
     <script src="script.js"></script>
+    <div id="content"></div>
+    <script>
+        document.getElementById('content').innerHTML =
+            marked.parse('# Marked in browser\n\nRendered by **marked**.');
+    </script>
 </body>
 </html>

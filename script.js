@@ -4,7 +4,6 @@ const signupForm = document.getElementById('signup-form');
 const accountButtons = document.getElementById('account-buttons');
 
 
-
 function openModal(which) {
     modal.hidden = false;
     loginForm.hidden = which !== 'login';
