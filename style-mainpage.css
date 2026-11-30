@@ -279,6 +279,20 @@ nav {
 .swift      { background: #f05138; color: #fff; }
 .sql        { background: #e38c00; color: #fff; }
 
+.c:hover          { background: #1e1e1e; color: #fff; }
+.csharp:hover     { background: #105c00; color: #fff; }
+.cpp:hover        { background: #9b3050; color: #fff; }
+.python:hover     { background: #265175; color: #fff; }
+.java:hover       { background: #855613; color: #fff; }
+.javascript:hover { background: #b9ac45; color: #fff; }
+.php:hover        { background: #374168; color: #fff; }
+.rust:hover       { background: #a67c63; color: #fff; }
+.typescript:hover { background: #205084; color: #fff; }
+.perl:hover       { background: #026783; color: #fff; }
+.ruby:hover       { background: #4f0f10; color: #fff; }
+.swift:hover      { background: #9a3425; color: #fff; }
+.sql:hover       { background: #a96902; color: #fff; }
+
 .right_sidebar {
     box-sizing: border-box;
     display: flex;
