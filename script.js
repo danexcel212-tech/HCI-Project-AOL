@@ -49,11 +49,20 @@ signupForm.addEventListener('submit', e=> {
     const pass2 = document.getElementById('signup-password2').value;
     const error = document.getElementById('signup-error');
 
-    if (pass !== pass2) { error.textContent = "Passwords do not match"; return;}
+    if (pass !== pass2) {
+        error.textContent = "Passwords do not match";
+        return;
+    }
+     
+    if (pass.includes(" ")) {
+        error.textContent = "Passwords should not have spaces";
+        return;
+    }
     
     const users = getUsers();
     if (users.some( u=> u.email === email)) {
-        error.textContent = 'An account has already been registered under that email!'; return;
+        error.textContent = 'An account has already been registered under that email!';
+        return;
     }
 
     const user = {name, email, pass};
