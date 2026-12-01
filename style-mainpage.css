@@ -428,3 +428,34 @@ form:has(input:valid) .submit-button {
     display: flex;
     gap: 5px;
 }
+
+
+
+@media (max-width: 600px) {
+
+    nav {
+        display: none;
+    }
+
+    .right_sidebar {
+        display: none;
+    }
+
+    header {
+        gap: 30px;
+    }
+
+    .searchbar {
+        padding: 12px;
+        width: 200px;
+        transition: width 0.4s ease;
+    }
+
+    .searchbar input {
+        content: "search..";
+    }
+
+    .searchbar:focus-within {
+        width: 100%;
+    }
+}
