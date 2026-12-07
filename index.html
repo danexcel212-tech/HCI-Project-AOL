@@ -1,207 +1,138 @@
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-    <link rel="stylesheet" href="style-mainpage.css">
-    <link rel="icon" type="image/x-icon" href="findit_logo-removebg-preview.png">
-    
-    <!-- Basic Icons -->
-    <link href="https://cdn.boxicons.com/3.0.8/fonts/basic/boxicons.min.css" rel="stylesheet">
-    <!-- Filled Icons -->
-    <link href="https://cdn.boxicons.com/3.0.8/fonts/filled/boxicons-filled.min.css" rel="stylesheet">
-    <!-- Brand Icons -->
-    <link href="https://cdn.boxicons.com/3.0.8/fonts/brands/boxicons-brands.min.css" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Findit · Forum for CS students and educators</title>
+<meta name="description" content="Findit is a forum where computer science students and educators ask for help, share ideas and projects, and solve coding challenges in Python and JavaScript right in the browser.">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="asset/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="asset/apple-touch-icon.png">
+<link rel="stylesheet" href="css/main.css">
+<script>(function(){var d=document.documentElement;try{var g=function(k){return JSON.parse(localStorage.getItem('findit.v1.'+k))};if(g('theme')==='light'){d.setAttribute('data-theme','light');document.querySelector('meta[name="theme-color"]').content='#f3f5f9'}var s=g('session');if(s&&s.username)d.setAttribute('data-auth','in');if(g('heroHidden')||/[?&](q|cat|lang|tag|saved)=/.test(location.search))d.setAttribute('data-hero','off')}catch(e){}})();</script>
+<script defer src="js/data.js"></script>
+<script defer src="js/core.js"></script>
+<script defer src="js/ui.js"></script>
+<script defer src="js/home.js"></script>
 </head>
-<body>
-    <script src="markdown.js"></script>
-    <script src="mobile_ui.js"></script>
-    <header>
-        <a href = "index.html">
-            <img src="asset/findit_logo_only.png" alt="FindIt" class="logo">
-        </a>
-        <div class = "searchbar">
-            <input type="search" id="search" placeholder = "Let's FindIt!" class = "search">
-            
-            <div class="dropdown">
-                <a href="https://youtube.com" class="dropdown-title">
-                    <div class="dropdown-container">
-                        <h1 class="dropdown-title"><i class="bx bx-fire"></i> Hot</h1>
-                    </div>
-                </a>
-                <a href="https://youtube.com" class="dropdown-title">
-                    <div class="dropdown-container">
-                        <h1 class="dropdown-title"><i class="bx bx-trending-up"></i> Trending Communities</h1>
-                    </div>
-                </a>
-                <a href="https://youtube.com" class="dropdown-title">
-                    <div class="dropdown-container">
-	                    <h1 class="dropdown-title"><i class="bx bx-compass"></i> Discover</h1>
-                    </div>
-                </a>
-            </div>
-        </div>
-        <div class = account-buttons id="account-buttons"> 
-            <button class = tab id="open-login"> Log In </button>
-            <button class = tab id="open-signup"> Sign Up </button>
-        </div>
-    </header>
-    <div class="middlebar">
-        <nav>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class="sidebarbutton">
-                    <h2 class="sidebarlink">
-                        <i class="bx bx-home"></i> Home
-                    </h2>
-                </div>
-            </a>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class="sidebarbutton">
-                    <h2 class="sidebarlink">
-                        <i class="bx bx-compass"></i> Discover
-                    </h2>
-                </div>
-            </a>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class="sidebarbutton">
-                    <h2 class="sidebarlink">
-                        <i class="bx bx-star"></i> Popular
-                    </h2>
-                </div>
-            </a>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class="sidebarbutton">
-                    <h2 class="sidebarlink">
-                        <i class="bx bx-edit-alt"></i> Make a Post
-                    </h2>
-                </div>
-            </a>
-            <p class = bytagtitle > BROWSE BY TAG </p>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class = sidebarbutton>
-                    <h2 class = sidebarlink>
-                        <span class = "tag red"></span> All
-                    </h2>
-                </div>
-            </a>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class = sidebarbutton>
-                    <h2 class = sidebarlink>
-                        <span class = "tag blue"></span> Problem
-                    </h2>
-                </div>
-            </a>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class = sidebarbutton>
-                    <h2 class = sidebarlink>
-                        <span class = "tag purple"></span> Idea
-                    </h2>
-                </div>
-            </a>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class = sidebarbutton>
-                    <h2 class = sidebarlink>
-                        <span class = "tag orange"></span> Question
-                    </h2>
-                </div>
-            </a>
-            <a class="sidebarlink" href="https://youtube.com">
-                <div class = sidebarbutton>
-                    <h2 class = sidebarlink>
-                        <span class = "tag grey"></span> Other
-                    </h2>
-                </div>
-            </a>
+<body data-page="home">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-start">
+      <button type="button" class="btn-icon nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar"><span class="i i-menu" aria-hidden="true"></span></button>
+      <a class="brand" href="index.html"><svg class="brand-logo" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="logo-bubble" stroke-width="3.4" d="M36 20.5V13a7 7 0 0 0-7-7H11a7 7 0 0 0-7 7v12a7 7 0 0 0 7 7h1.5v7.5L22 32h1.5"/><path class="logo-blue" stroke-width="3.2" d="M13.5 15 9.5 19l4 4M26.5 15l4 4-4 4M21.5 12.5l-3 13"/><circle class="logo-blue" stroke-width="3.4" cx="34" cy="32" r="7"/><path class="logo-blue" stroke-width="3.8" d="m39.2 37.2 5.3 5.3"/><path class="logo-blue" stroke-width="1.8" opacity=".7" d="M31 29.6a3.6 3.6 0 0 1 2.6-1.2"/></svg><span class="brand-name">Find<span>it</span></span><span class="sr-only"> home</span></a>
+    </div>
+    <form class="search" id="search-form" role="search" action="index.html" method="get">
+      <button type="button" class="btn-icon search-close" aria-label="Close search"><span class="i i-arrow-left" aria-hidden="true"></span></button>
+      <span class="i i-search search-icon" aria-hidden="true"></span>
+      <label class="sr-only" for="search-input">Search posts</label>
+      <input class="search-input" id="search-input" name="q" type="search" placeholder="Search posts, languages, tags…" autocomplete="off" enterkeyhint="search" maxlength="200">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <button type="button" class="btn-icon sm search-clear" aria-label="Clear search" hidden><span class="i i-x" aria-hidden="true"></span></button>
+    </form>
+    <div class="topbar-end">
+      <button type="button" class="btn-icon search-toggle" aria-label="Search" aria-expanded="false"><span class="i i-search" aria-hidden="true"></span></button>
+      <a class="btn btn-primary btn-create" href="submit.html" aria-label="Create post"><span class="i i-plus" aria-hidden="true"></span><span class="btn-label">Create post</span></a>
+      <button type="button" class="btn-icon theme-toggle" aria-label="Switch to light theme"><span class="i i-sun" aria-hidden="true"></span></button>
+      <div class="auth-out">
+        <button type="button" class="btn btn-ghost" data-auth-open="login">Log in</button>
+        <button type="button" class="btn btn-secondary btn-signup" data-auth-open="signup">Sign up</button>
+      </div>
+      <div class="auth-in user-menu">
+        <button type="button" class="user-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="user-menu" aria-label="Account menu"><span class="avatar" aria-hidden="true"></span><span class="i i-chevron-down" aria-hidden="true"></span></button>
+        <div class="menu" id="user-menu" role="menu" aria-label="Account" hidden></div>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="shell">
+  <nav class="sidebar" id="sidebar" aria-label="Main">
+    <div class="sidebar-inner">
+      <div class="sidebar-head">
+        <a class="brand" href="index.html"><svg class="brand-logo" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="logo-bubble" stroke-width="3.4" d="M36 20.5V13a7 7 0 0 0-7-7H11a7 7 0 0 0-7 7v12a7 7 0 0 0 7 7h1.5v7.5L22 32h1.5"/><path class="logo-blue" stroke-width="3.2" d="M13.5 15 9.5 19l4 4M26.5 15l4 4-4 4M21.5 12.5l-3 13"/><circle class="logo-blue" stroke-width="3.4" cx="34" cy="32" r="7"/><path class="logo-blue" stroke-width="3.8" d="m39.2 37.2 5.3 5.3"/><path class="logo-blue" stroke-width="1.8" opacity=".7" d="M31 29.6a3.6 3.6 0 0 1 2.6-1.2"/></svg><span class="brand-name">Find<span>it</span></span><span class="sr-only"> home</span></a>
+        <button type="button" class="btn-icon" data-drawer-close aria-label="Close menu"><span class="i i-x" aria-hidden="true"></span></button>
+      </div>
+      <ul class="nav-list">
+        <li data-nav="home"><a class="nav-link" href="index.html"><span class="i i-home" aria-hidden="true"></span><span class="label-text">Home</span></a></li>
+        <li data-nav="saved"><a class="nav-link" href="index.html?saved=1"><span class="i i-bookmark" aria-hidden="true"></span><span class="label-text">Saved posts</span></a></li>
+        <li data-nav="profile" hidden><a class="nav-link" href="user.html"><span class="i i-user" aria-hidden="true"></span><span class="label-text">Your profile</span></a></li>
+        <li data-nav="guidelines"><a class="nav-link" href="guidelines.html"><span class="i i-shield" aria-hidden="true"></span><span class="label-text">Guidelines</span></a></li>
+      </ul>
+      <h2 class="nav-heading" id="cat-heading">Categories</h2>
+      <ul class="nav-list" id="category-nav" aria-labelledby="cat-heading">
+        <li><a class="nav-link" href="index.html?cat=help" data-nav-cat="help"><span class="cat-icon" data-cat="help"><span class="i i-lifebuoy" aria-hidden="true"></span></span><span class="label-text">Help Needed</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=challenge" data-nav-cat="challenge"><span class="cat-icon" data-cat="challenge"><span class="i i-target" aria-hidden="true"></span></span><span class="label-text">Challenge</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=idea" data-nav-cat="idea"><span class="cat-icon" data-cat="idea"><span class="i i-bulb" aria-hidden="true"></span></span><span class="label-text">Idea</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=project" data-nav-cat="project"><span class="cat-icon" data-cat="project"><span class="i i-rocket" aria-hidden="true"></span></span><span class="label-text">Project</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=discussion" data-nav-cat="discussion"><span class="cat-icon" data-cat="discussion"><span class="i i-messages" aria-hidden="true"></span></span><span class="label-text">Discussion</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=resource" data-nav-cat="resource"><span class="cat-icon" data-cat="resource"><span class="i i-book" aria-hidden="true"></span></span><span class="label-text">Resource</span><span class="nav-count"></span></a></li>
+      </ul>
+      <div class="sidebar-foot">
+        <div class="theme-row"><span>Theme</span><button type="button" class="btn btn-ghost btn-sm theme-toggle"><span class="i i-sun" aria-hidden="true"></span><span class="btn-label">Light theme</span></button></div>
+        <p><a href="guidelines.html">Guidelines</a> · <a href="guidelines.html#privacy">Privacy</a> · <a href="guidelines.html#terms">Terms</a></p>
+        <p>Findit, an HCI project at BINUS University.</p>
+      </div>
+    </div>
+  </nav>
+  <main class="main" id="main" tabindex="-1">
+    <section class="hero" aria-label="Welcome">
+      <p class="hero-title">Find<span>it</span></p>
+      <p>A forum for CS students and educators to get unstuck, share ideas, and solve coding challenges right in the browser.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="submit.html"><span class="i i-plus" aria-hidden="true"></span>Ask a question</a>
+        <a class="btn btn-secondary btn-lg" href="index.html?cat=challenge" data-nav-cat="challenge"><span class="i i-target" aria-hidden="true"></span>Try a challenge</a>
+      </div>
+      <button type="button" class="btn-icon sm hero-close" aria-label="Hide this introduction"><span class="i i-x" aria-hidden="true"></span></button>
+    </section>
 
-        </nav>
-
-        <main class="feed">
-            <div class="tabs">
-                <button class="tab">Latest</button>
-                <button class="tab">Top</button>
-                <button class="tab">Hot</button>
-            </div>
-            <a href="landing_page.html" class = postlink>
-            <div class="post">
-                <div class="postbody">
-                    <small>kairiu · 2h ago</small>
-                    <h2>Need help with dynamic programming approach</h2>
-                    <div class="post_tags">
-                        <div class="language_tag_in_post c">C</div>
-                        <div class="language_tag_in_post cpp">C++</div>
-                    </div>
-                    <p>I'm trying to solve the classic "Longest Increasing Subsequence" problem, but my approach is giving TLE...</p>
-                </div>
-            </div>
-            </a>
-            <a href="landing_page.html" class = postlink>
-            <div class="post">
-                <div class="postbody">
-                    <small>kairiu · 2h ago</small>
-                    <h2>Need help with dynamic programming approach</h2>
-                    <p>I'm trying to solve the classic "Longest Increasing Subsequence" problem, but my approach is giving TLE...</p>
-                </div>
-            </div>
-            </a>
-            <a href="landing_page.html" class = postlink>
-            <div class="post">
-                <div class="postbody">
-                    <small>kairiu · 2h ago</small>
-                    <h2>Need help with dynamic programming approach</h2>
-                    <p>I'm trying to solve the classic "Longest Increasing Subsequence" problem, but my approach is giving TLE...</p>
-                </div>
-            </div>
-            </a>
-        </main>
-        <div class="right_sidebar">
-            <p class = bytagtitle > Languages </p>
-            <div class="tags_box">
-                <button class="language_tag C">C</button>
-                <button class="language_tag csharp">C#</button>
-                <button class="language_tag cpp">C++</button>
-                <button class="language_tag Python">Python</button>
-                <button class="language_tag Java">Java</button>
-                <button class="language_tag Javascript">Javascript</button>
-                <button class="language_tag PHP">PHP</button>
-                <button class="language_tag rust">Rust</button>
-                <button class="language_tag Typescript">Typescript</button>
-                <button class="language_tag Perl">Perl</button>
-                <button class="language_tag Ruby">Ruby</button>
-                <button class="language_tag Swift">Swift</button>
-            </div>
-        </div>
+    <div class="feed-head">
+      <span class="cat-icon" id="feed-icon" hidden></span>
+      <div>
+        <h1 class="feed-title" id="feed-title">All posts</h1>
+        <p class="feed-sub" id="feed-sub">Questions, ideas, projects and challenges from the community</p>
+      </div>
     </div>
 
-    <div class = "modal-overlay" id="modal" hidden>
-        <div class="modal-box">
-            <button class="modal-close" id="modal-close"><i class="bx bx-x"></i></button>
-            
-            <form id="login-form">
-                <h2>Log In</h2>
-                <input type="email" id="login-email" placeholder="Email" required>
-                <input type="password" id="login-password" placeholder="Password" required>
-                <p class="form-error" id="login-error"></p>
-                <button type="submit" class="submit-button" id="submit-button">Log In</button>
-                <p class= "switch-text">No account? <a href="#" id="to-signup">Sign Up!</a></p>
-            </form>
-
-            <form id="signup-form">
-                <h2>Sign Up</h2>
-                <input type="username" id="signup-username" placeholder="Username" required minlength="3">
-                <input type="email" id="signup-email" placeholder="Email" required>
-                <input type="password" id="signup-password" placeholder="Password" required>
-                <input type="password" id="signup-password2" placeholder="Confirm Password" required>
-                <p class="form-error" id="signup-error"></p>
-                <button type="submit" class = submit-button id="submit-button">Create Account</button>
-                <p class="switch-text">Already have an account? <a href="#" id="to-login">Log In!</a></p>
-            </form>
-        </div>
+    <div class="feed-toolbar">
+      <div class="seg" role="group" aria-label="Sort posts">
+        <button type="button" data-sort="relevance" aria-pressed="false" hidden><span class="i i-search" aria-hidden="true"></span>Best match</button>
+        <button type="button" data-sort="latest" aria-pressed="true"><span class="i i-clock" aria-hidden="true"></span>Latest</button>
+        <button type="button" data-sort="top" aria-pressed="false"><span class="i i-trending" aria-hidden="true"></span>Top</button>
+        <button type="button" data-sort="hot" aria-pressed="false"><span class="i i-flame" aria-hidden="true"></span>Hot</button>
+      </div>
+      <button type="button" class="btn btn-secondary filter-toggle" aria-haspopup="dialog"><span class="i i-sliders" aria-hidden="true"></span>Filters<span class="badge-count" hidden></span></button>
     </div>
-    <script src="script.js"></script>
-    <div id="content"></div>
-    <script>
-        document.getElementById('content').innerHTML =
-            marked.parse('# Marked in browser\n\nRendered by **marked**.');
-    </script>
+
+    <div class="feed-summary" id="feed-summary"></div>
+    <p class="sr-only" id="feed-status" role="status"></p>
+    <div class="post-list" id="post-list"></div>
+    <button type="button" class="btn btn-secondary btn-block show-more" id="show-more" hidden></button>
+    <noscript><div class="empty"><h2>Findit needs JavaScript</h2><p>Turn on JavaScript in your browser to read and write posts.</p></div></noscript>
+  </main>
+  <aside class="aside" aria-label="Community">
+    <section class="card card-pad about-card" aria-labelledby="about-title">
+      <div class="card-head"><h2 class="card-title" id="about-title">About Findit</h2><a class="card-link" href="guidelines.html">Guidelines</a></div>
+      <p>Ask for help, share what you're building, and practise with challenges from lecturers. Python and JavaScript run right on the page.</p>
+      <div class="stat-row" id="site-stats"></div>
+    </section>
+    <section class="card card-pad" aria-labelledby="lang-title">
+      <div class="card-head"><h2 class="card-title" id="lang-title">Filter by language</h2><button type="button" class="link-btn" data-clear-langs hidden>Clear</button></div>
+      <div class="lang-filter" id="lang-filter" role="group" aria-labelledby="lang-title"></div>
+    </section>
+    <section class="card card-pad" aria-labelledby="tags-title">
+      <div class="card-head"><h2 class="card-title" id="tags-title">Popular tags</h2></div>
+      <div class="pill-row" id="tag-cloud"></div>
+    </section>
+    <section class="card card-pad" aria-labelledby="people-title">
+      <div class="card-head"><h2 class="card-title" id="people-title">Top contributors</h2></div>
+      <ol class="person-list" id="top-users"></ol>
+    </section>
+    <section class="card card-pad" aria-labelledby="activity-title">
+      <div class="card-head"><h2 class="card-title" id="activity-title">Recent activity</h2></div>
+      <ul class="activity-list" id="activity"></ul>
+    </section>
+  </aside>
+</div>
 </body>
 </html>

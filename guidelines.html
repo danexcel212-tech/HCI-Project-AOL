@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guidelines, privacy and terms · Findit</title>
+<meta name="description" content="How Findit works: community guidelines, categories, reputation, running code safely, privacy and terms.">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="asset/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="asset/apple-touch-icon.png">
+<link rel="stylesheet" href="css/main.css">
+<script>(function(){var d=document.documentElement;try{var g=function(k){return JSON.parse(localStorage.getItem('findit.v1.'+k))};if(g('theme')==='light'){d.setAttribute('data-theme','light');document.querySelector('meta[name="theme-color"]').content='#f3f5f9'}var s=g('session');if(s&&s.username)d.setAttribute('data-auth','in');if(g('heroHidden')||/[?&](q|cat|lang|tag|saved)=/.test(location.search))d.setAttribute('data-hero','off')}catch(e){}})();</script>
+<script defer src="js/data.js"></script>
+<script defer src="js/core.js"></script>
+<script defer src="js/ui.js"></script>
+</head>
+<body data-page="guidelines">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-start">
+      <button type="button" class="btn-icon nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar"><span class="i i-menu" aria-hidden="true"></span></button>
+      <a class="brand" href="index.html"><svg class="brand-logo" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="logo-bubble" stroke-width="3.4" d="M36 20.5V13a7 7 0 0 0-7-7H11a7 7 0 0 0-7 7v12a7 7 0 0 0 7 7h1.5v7.5L22 32h1.5"/><path class="logo-blue" stroke-width="3.2" d="M13.5 15 9.5 19l4 4M26.5 15l4 4-4 4M21.5 12.5l-3 13"/><circle class="logo-blue" stroke-width="3.4" cx="34" cy="32" r="7"/><path class="logo-blue" stroke-width="3.8" d="m39.2 37.2 5.3 5.3"/><path class="logo-blue" stroke-width="1.8" opacity=".7" d="M31 29.6a3.6 3.6 0 0 1 2.6-1.2"/></svg><span class="brand-name">Find<span>it</span></span><span class="sr-only"> home</span></a>
+    </div>
+    <form class="search" id="search-form" role="search" action="index.html" method="get">
+      <button type="button" class="btn-icon search-close" aria-label="Close search"><span class="i i-arrow-left" aria-hidden="true"></span></button>
+      <span class="i i-search search-icon" aria-hidden="true"></span>
+      <label class="sr-only" for="search-input">Search posts</label>
+      <input class="search-input" id="search-input" name="q" type="search" placeholder="Search posts, languages, tags…" autocomplete="off" enterkeyhint="search" maxlength="200">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <button type="button" class="btn-icon sm search-clear" aria-label="Clear search" hidden><span class="i i-x" aria-hidden="true"></span></button>
+    </form>
+    <div class="topbar-end">
+      <button type="button" class="btn-icon search-toggle" aria-label="Search" aria-expanded="false"><span class="i i-search" aria-hidden="true"></span></button>
+      <a class="btn btn-primary btn-create" href="submit.html" aria-label="Create post"><span class="i i-plus" aria-hidden="true"></span><span class="btn-label">Create post</span></a>
+      <button type="button" class="btn-icon theme-toggle" aria-label="Switch to light theme"><span class="i i-sun" aria-hidden="true"></span></button>
+      <div class="auth-out">
+        <button type="button" class="btn btn-ghost" data-auth-open="login">Log in</button>
+        <button type="button" class="btn btn-secondary btn-signup" data-auth-open="signup">Sign up</button>
+      </div>
+      <div class="auth-in user-menu">
+        <button type="button" class="user-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="user-menu" aria-label="Account menu"><span class="avatar" aria-hidden="true"></span><span class="i i-chevron-down" aria-hidden="true"></span></button>
+        <div class="menu" id="user-menu" role="menu" aria-label="Account" hidden></div>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="shell">
+  <nav class="sidebar" id="sidebar" aria-label="Main">
+    <div class="sidebar-inner">
+      <div class="sidebar-head">
+        <a class="brand" href="index.html"><svg class="brand-logo" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="logo-bubble" stroke-width="3.4" d="M36 20.5V13a7 7 0 0 0-7-7H11a7 7 0 0 0-7 7v12a7 7 0 0 0 7 7h1.5v7.5L22 32h1.5"/><path class="logo-blue" stroke-width="3.2" d="M13.5 15 9.5 19l4 4M26.5 15l4 4-4 4M21.5 12.5l-3 13"/><circle class="logo-blue" stroke-width="3.4" cx="34" cy="32" r="7"/><path class="logo-blue" stroke-width="3.8" d="m39.2 37.2 5.3 5.3"/><path class="logo-blue" stroke-width="1.8" opacity=".7" d="M31 29.6a3.6 3.6 0 0 1 2.6-1.2"/></svg><span class="brand-name">Find<span>it</span></span><span class="sr-only"> home</span></a>
+        <button type="button" class="btn-icon" data-drawer-close aria-label="Close menu"><span class="i i-x" aria-hidden="true"></span></button>
+      </div>
+      <ul class="nav-list">
+        <li data-nav="home"><a class="nav-link" href="index.html"><span class="i i-home" aria-hidden="true"></span><span class="label-text">Home</span></a></li>
+        <li data-nav="saved"><a class="nav-link" href="index.html?saved=1"><span class="i i-bookmark" aria-hidden="true"></span><span class="label-text">Saved posts</span></a></li>
+        <li data-nav="profile" hidden><a class="nav-link" href="user.html"><span class="i i-user" aria-hidden="true"></span><span class="label-text">Your profile</span></a></li>
+        <li data-nav="guidelines"><a class="nav-link" href="guidelines.html"><span class="i i-shield" aria-hidden="true"></span><span class="label-text">Guidelines</span></a></li>
+      </ul>
+      <h2 class="nav-heading" id="cat-heading">Categories</h2>
+      <ul class="nav-list" id="category-nav" aria-labelledby="cat-heading">
+        <li><a class="nav-link" href="index.html?cat=help" data-nav-cat="help"><span class="cat-icon" data-cat="help"><span class="i i-lifebuoy" aria-hidden="true"></span></span><span class="label-text">Help Needed</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=challenge" data-nav-cat="challenge"><span class="cat-icon" data-cat="challenge"><span class="i i-target" aria-hidden="true"></span></span><span class="label-text">Challenge</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=idea" data-nav-cat="idea"><span class="cat-icon" data-cat="idea"><span class="i i-bulb" aria-hidden="true"></span></span><span class="label-text">Idea</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=project" data-nav-cat="project"><span class="cat-icon" data-cat="project"><span class="i i-rocket" aria-hidden="true"></span></span><span class="label-text">Project</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=discussion" data-nav-cat="discussion"><span class="cat-icon" data-cat="discussion"><span class="i i-messages" aria-hidden="true"></span></span><span class="label-text">Discussion</span><span class="nav-count"></span></a></li>
+        <li><a class="nav-link" href="index.html?cat=resource" data-nav-cat="resource"><span class="cat-icon" data-cat="resource"><span class="i i-book" aria-hidden="true"></span></span><span class="label-text">Resource</span><span class="nav-count"></span></a></li>
+      </ul>
+      <div class="sidebar-foot">
+        <div class="theme-row"><span>Theme</span><button type="button" class="btn btn-ghost btn-sm theme-toggle"><span class="i i-sun" aria-hidden="true"></span><span class="btn-label">Light theme</span></button></div>
+        <p><a href="guidelines.html">Guidelines</a> · <a href="guidelines.html#privacy">Privacy</a> · <a href="guidelines.html#terms">Terms</a></p>
+        <p>Findit, an HCI project at BINUS University.</p>
+      </div>
+    </div>
+  </nav>
+  <main class="main" id="main" tabindex="-1">
+    <article class="card doc prose">
+      <h1>Community guidelines</h1>
+      <p class="lead">Findit is a place for computer science students and educators to learn from each other. These short rules keep it useful and friendly. Please read them before you post.</p>
+
+      <h2 id="rules">The rules</h2>
+      <ol>
+        <li><strong>Be kind and assume good intent.</strong> Everyone was a beginner once. Criticise code, never people.</li>
+        <li><strong>Help people learn.</strong> For homework, explain the idea or give a hint rather than a finished answer.</li>
+        <li><strong>Stay on topic.</strong> Posts should be about programming, computer science or studying them.</li>
+        <li><strong>No spam or self-promotion</strong> without context. Sharing your own project is fine in the <em>Project</em> category.</li>
+        <li><strong>Never post harmful code.</strong> Malware, scripts that attack other sites, or code meant to trick people are removed.</li>
+        <li><strong>Protect privacy.</strong> Don't share passwords, API keys, student IDs or other people's personal information.</li>
+        <li><strong>No academic dishonesty.</strong> Don't post exam questions while an exam is running, or ask others to do graded work for you.</li>
+      </ol>
+
+      <h2 id="good-post">Writing a post that gets answers</h2>
+      <ul>
+        <li>Use a specific title: “IndexError in my bubble sort on the last pass” beats “Help pls”.</li>
+        <li>Paste the <strong>smallest piece of code</strong> that shows the problem, in a code block, plus the full error message.</li>
+        <li>Say what you expected, what happened instead, and what you have already tried.</li>
+        <li>Add the right language and a few tags so people who know the topic can find your post.</li>
+        <li>When an answer solves your problem, <strong>accept it</strong> so others with the same problem can find it.</li>
+      </ul>
+
+      <h2 id="categories">Categories</h2>
+      <p>Every post belongs to exactly one category:</p>
+      <div class="cat-table">
+          <div class="cat-row"><span class="cat-icon" data-cat="help"><span class="i i-lifebuoy" aria-hidden="true"></span></span><strong>Help Needed</strong><span>You're stuck on a bug, an error, or a concept.</span></div>
+          <div class="cat-row"><span class="cat-icon" data-cat="challenge"><span class="i i-target" aria-hidden="true"></span></span><strong>Challenge</strong><span>A coding problem with tests that people solve in the browser.</span></div>
+          <div class="cat-row"><span class="cat-icon" data-cat="idea"><span class="i i-bulb" aria-hidden="true"></span></span><strong>Idea</strong><span>A project or feature idea you want feedback on.</span></div>
+          <div class="cat-row"><span class="cat-icon" data-cat="project"><span class="i i-rocket" aria-hidden="true"></span></span><strong>Project</strong><span>Show something you built, ask for a review, or find teammates.</span></div>
+          <div class="cat-row"><span class="cat-icon" data-cat="discussion"><span class="i i-messages" aria-hidden="true"></span></span><strong>Discussion</strong><span>Open-ended talk: opinions, study habits, careers, comparisons.</span></div>
+          <div class="cat-row"><span class="cat-icon" data-cat="resource"><span class="i i-book" aria-hidden="true"></span></span><strong>Resource</strong><span>Share a tutorial, book, tool, or cheat sheet that helped you.</span></div>
+      </div>
+
+      <h2 id="reputation">Votes, reputation and badges</h2>
+      <p>Upvote posts and answers that are clear, correct and helpful; downvote ones that are wrong or off-topic. You can't vote on your own posts. Reputation shows how much the community has valued your help:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Event</th><th>Reputation</th></tr></thead>
+        <tbody>
+          <tr><td>Your post is upvoted</td><td>+5</td></tr>
+          <tr><td>Your comment or answer is upvoted</td><td>+10</td></tr>
+          <tr><td>Your answer is accepted</td><td>+15</td></tr>
+          <tr><td>You solve a challenge (easy / medium / hard)</td><td>+5 / +10 / +20</td></tr>
+          <tr><td>Your post or comment is downvoted</td><td>−2</td></tr>
+        </tbody>
+      </table></div>
+      <p>Everyone starts with 1 reputation, and it never drops below 1. Badges such as <em>Helper</em>, <em>Challenger</em> and <em>Problem Setter</em> appear on your profile as you take part.</p>
+
+      <h2 id="code">Challenges and running code</h2>
+      <p>Python and JavaScript code blocks have a <strong>Run</strong> button, and every challenge has an editor with tests. Your code runs inside your own browser, in an isolated sandbox:</p>
+      <ul>
+        <li>It can't read this page, your account, cookies or saved data.</li>
+        <li>It has no network access, so it can't send anything anywhere.</li>
+        <li>It is stopped automatically after a few seconds, so an infinite loop can't freeze your browser.</li>
+      </ul>
+      <p>Python is provided by <a href="https://pyodide.org/" target="_blank" rel="noopener noreferrer">Pyodide</a> and is downloaded (about 10&nbsp;MB) the first time you run Python code. Only the standard library is available.</p>
+
+      <h2 id="privacy">Privacy</h2>
+      <p>This version of Findit is a prototype without a server. That means:</p>
+      <ul>
+        <li><strong>Everything you create stays in this browser</strong> (in local storage): your account, posts, comments, votes and saved posts. Nothing is sent to us or anyone else.</li>
+        <li>Your password is never stored as typed. It is salted and hashed with PBKDF2 (SHA-256) before it is saved.</li>
+        <li>Other people can't see your posts, because they are only stored on your device.</li>
+        <li>Clearing your browser data deletes your account and everything you posted.</li>
+        <li>We don't use cookies, analytics or trackers. The only outside request is the Python runtime, loaded from the jsDelivr CDN when you run Python code.</li>
+      </ul>
+
+      <h2 id="terms">Terms of use</h2>
+      <ul>
+        <li>You keep the rights to what you post, and you allow others to read and learn from it. Code in posts may be reused for learning.</li>
+        <li>Follow the rules above. Content that breaks them may be removed and accounts may be suspended.</li>
+        <li>Answers come from community members. Check important information yourself before relying on it.</li>
+        <li>Findit is a student project provided as is, without warranties.</li>
+      </ul>
+      <p class="muted">Questions or a problem to report? Post in the Discussion category and tag it <code>meta</code>.</p>
+    </article>
+  </main>
+  <aside class="aside" aria-label="On this page">
+    <nav class="card card-pad" aria-labelledby="toc-title">
+      <h2 class="card-title" id="toc-title" style="margin-bottom:8px">On this page</h2>
+      <ul class="toc">
+        <li><a href="#rules">The rules</a></li>
+        <li><a href="#good-post">Writing a good post</a></li>
+        <li><a href="#categories">Categories</a></li>
+        <li><a href="#reputation">Votes and reputation</a></li>
+        <li><a href="#code">Challenges and running code</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#terms">Terms of use</a></li>
+      </ul>
+    </nav>
+  </aside>
+</div>
+</body>
+</html>
