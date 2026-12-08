@@ -55,6 +55,23 @@
     };
   }
 
+  /* Sorting means different things in the feed (Latest / Top / Hot tabs) and in search results
+     (a "Sort by" menu: Best match / Newest / Most votes). Starting a search switches to Best match
+     and remembers the feed's tab; clearing the search goes back to that tab. */
+  let feedSort = '';
+  function searchPatch(q) {
+    if (q && !state.q) {
+      feedSort = state.sort;
+      return { q, sort: '' };
+    }
+    if (!q && state.q) {
+      const sort = feedSort;
+      feedSort = '';
+      return { q: '', sort };
+    }
+    return { q };
+  }
+
   function urlOf(s) {
     const p = new URLSearchParams();
     if (s.saved) p.set('saved', '1');
@@ -62,7 +79,7 @@
     if (s.cat) p.set('cat', s.cat);
     if (s.langs.length) p.set('lang', s.langs.join(','));
     if (s.tag) p.set('tag', s.tag);
-    if (s.sort && s.sort !== defaultSort(s)) p.set('sort', s.sort);
+    if (sortOf(s) !== defaultSort(s)) p.set('sort', sortOf(s));
     const qs = p.toString().replace(/%2C/gi, ',');
     return location.pathname + (qs ? '?' + qs : '');
   }
@@ -72,8 +89,8 @@
   }
 
   function sortOf(s) {
-    if (!s.sort || (s.sort === 'relevance' && !s.q)) return defaultSort(s);
-    return s.sort;
+    if (s.q) return s.sort === 'latest' || s.sort === 'top' ? s.sort : 'relevance';
+    return s.sort === 'top' || s.sort === 'hot' ? s.sort : 'latest';
   }
 
   function filterCount(s) {
@@ -190,7 +207,8 @@
       catAttr = cat.id;
     } else if (state.q) {
       title = 'Search results';
-      sub = 'Ranked by relevance. Put "quotes" around words to search for an exact phrase.';
+      sub = { relevance: 'Best matches first', latest: 'Newest first', top: 'Most upvoted first' }[sortOf(state)] +
+        '. Put "quotes" around words to search for an exact phrase.';
       ic = 'search';
     }
     els.title.textContent = title;
@@ -204,10 +222,10 @@
 
   function renderToolbar() {
     const sort = last.sort;
-    $$('[data-sort]').forEach((b) => {
-      b.setAttribute('aria-pressed', b.dataset.sort === sort);
-      if (b.dataset.sort === 'relevance') b.hidden = !state.q;
-    });
+    $('#feed-sort').hidden = !!state.q;
+    $('#search-sort-wrap').hidden = !state.q;
+    $$('[data-sort]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sort === sort));
+    if (state.q) $('#search-sort').value = sort;
     const n = filterCount(state);
     const badge = $('.badge-count', els.filterToggle);
     badge.hidden = !n;
@@ -463,7 +481,7 @@
   function clearAll() {
     els.input.value = '';
     $('.search-clear').hidden = true;
-    setState({ q: '', cat: '', langs: [], tag: '', sort: state.sort === 'relevance' ? '' : state.sort });
+    setState(Object.assign({ cat: '', langs: [], tag: '' }, searchPatch('')));
   }
 
   document.addEventListener('click', (e) => {
@@ -483,7 +501,7 @@
       if (key === 'q') {
         els.input.value = '';
         $('.search-clear').hidden = true;
-        setState({ q: '', sort: state.sort === 'relevance' ? '' : state.sort }, { scroll: false });
+        setState(searchPatch(''), { scroll: false });
       } else if (key === 'cat') setState({ cat: '' }, { scroll: false });
       else if (key === 'tag') setState({ tag: '' }, { scroll: false });
       else if (key.startsWith('lang:')) setState({ langs: state.langs.filter((l) => l !== key.slice(5)) }, { scroll: false });
@@ -571,7 +589,7 @@
     }
     if (link.dataset.action === 'home') {
       e.preventDefault();
-      setState({ q: '', cat: '', langs: [], tag: '', saved: false });
+      setState(Object.assign({ cat: '', langs: [], tag: '', saved: false }, searchPatch('')));
     }
   });
 
@@ -579,7 +597,7 @@
   const onSearch = () => {
     const q = els.input.value.trim().slice(0, 200);
     if (q === state.q) return;
-    setState({ q, sort: !q && state.sort === 'relevance' ? '' : state.sort }, { push: !state.q && !!q, scroll: false });
+    setState(searchPatch(q), { push: !state.q && !!q, scroll: false });
   };
   els.input.addEventListener('input', util.debounce(onSearch, 160));
   $('#search-form').addEventListener('submit', () => {
@@ -596,6 +614,7 @@
   });
 
   els.filterToggle.addEventListener('click', openSheet);
+  $('#search-sort').addEventListener('change', (e) => setState({ sort: e.target.value }, { push: false, scroll: false }));
 
   $('.hero-close').addEventListener('click', () => {
     store.set('heroHidden', true);

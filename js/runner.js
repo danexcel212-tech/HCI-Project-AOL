@@ -140,6 +140,16 @@
 
     self.onmessage = async (e) => {
       const { code, fn, tests } = e.data;
+      // Program input: prompt() and readline() return the next line (null when it runs out).
+      // prompt() echoes like a terminal, so the output reads "Enter n: 5".
+      const input = String(e.data.stdin || '').replace(/\r\n?/g, '\n').split('\n');
+      if (input[input.length - 1] === '') input.pop();
+      self.readline = () => (input.length ? input.shift() : null);
+      self.prompt = (message) => {
+        const line = input.length ? input.shift() : null;
+        log('log', [(message == null ? '' : String(message)) + (line == null ? '' : line)]);
+        return line;
+      };
       const safeFn = fn && /^[A-Za-z_$][\w$]*$/.test(fn) ? fn : null;
       const AsyncFunction = (async () => {}).constructor;
       let fnRef;
@@ -198,7 +208,7 @@
       const all = msg.replace(/\s+$/, '').split('\n');
       const first = all.findIndex((l) => l.indexOf('File "main.py"') !== -1);
       if (first === -1) return all.slice(-1)[0] || msg;
-      return ['Traceback (most recent call last):'].concat(all.slice(first)).join('\n');
+      return ['Traceback (most recent call last):'].concat(all.slice(first).filter((l) => l.indexOf('File "<stdin>"') === -1)).join('\n');
     }
     function errLine(msg) {
       const re = /File "main\.py", line (\d+)/g;
@@ -246,12 +256,32 @@
       '        __d = None\n' +
       '    return __findit_json.dumps([__d, repr(__r), __r is None])\n';
 
+    // input() reads the next line of the Input box and echoes it like a terminal
+    // ("Enter n: 5"); running out raises EOFError with a hint.
+    const STDIN =
+      'import sys as __s, io as __io, builtins as __b\n' +
+      '__s.stdin = __io.StringIO(__findit_stdin)\n' +
+      'def __findit_input(prompt=""):\n' +
+      '    __s.stdout.write(str(prompt))\n' +
+      '    line = __s.stdin.readline()\n' +
+      '    if not line:\n' +
+      '        __s.stdout.write("\\n")\n' +
+      '        raise EOFError("input() ran out of lines. Add more lines to the Input box.")\n' +
+      '    line = line.rstrip("\\r\\n")\n' +
+      '    __s.stdout.write(line + "\\n")\n' +
+      '    return line\n' +
+      '__b.input = __findit_input\n';
+
     self.onmessage = async (e) => {
       const { code, fn, tests } = e.data;
       try { await ready; } catch (err) { return; }
       lines = 0;
       truncated = false;
       postMessage({ t: 'started' });
+      const setup = py.globals.get('dict')();
+      setup.set('__findit_stdin', String(e.data.stdin || ''));
+      py.runPython(STDIN, { globals: setup, filename: '<stdin>' });
+      setup.destroy();
       const ns = py.globals.get('dict')();
       ns.set('__name__', '__main__');
       try {
@@ -400,7 +430,7 @@
   }
 
   /**
-   * Run code. Options: { language: 'python'|'javascript', code, fn?, tests?, onStatus? }
+   * Run code. Options: { language: 'python'|'javascript', code, fn?, tests?, stdin?, onStatus? }
    * onStatus receives 'loading' (first Python run) and 'running'.
    * Resolves with { status: 'ok'|'error'|'timeout'|'load-error', logs, error, tests, truncated, ms }.
    */
@@ -408,7 +438,7 @@
     const { language, code, tests } = opts;
     const fn = opts.fn && isIdentifier(opts.fn) ? opts.fn : null;
     const onStatus = opts.onStatus || (() => {});
-    const payload = { code, fn, tests: tests ? tests.map((t) => ({ args: t.args })) : null };
+    const payload = { code, fn, tests: tests ? tests.map((t) => ({ args: t.args })) : null, stdin: opts.stdin || '' };
 
     if (language === 'javascript') {
       onStatus('running');

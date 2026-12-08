@@ -229,7 +229,7 @@
       panel = $('#challenge');
       panel.innerHTML =
         '<div class="challenge-head">' +
-          '<h2 id="challenge-title">' + icon('target') + 'Solve this challenge</h2>' +
+          '<h2 id="challenge-title">' + icon('cat-challenge') + 'Solve this challenge</h2>' +
           '<div class="challenge-meta">' + ui.diffPill(ch.difficulty) +
             '<span class="stat" id="solve-count"></span>' +
             '<span class="stat">' + icon('award') + '+' + points + ' reputation</span></div>' +
@@ -436,7 +436,7 @@
       '<div class="composer-preview prose compact" hidden></div>' +
       '<p class="error-text" role="alert"></p>' +
       '<div class="composer-foot">' +
-        '<span class="hint">' + icon('info') + '<span>Markdown and <code>~~~</code> code blocks work · <kbd>' + ui.modKey + '</kbd> + <kbd>Enter</kbd> to post</span></span>' +
+        '<span class="hint">' + icon('info') + '<span>Markdown and <code>~~~</code> code blocks work · <kbd>Tab</kbd> indents · <kbd>' + ui.modKey + '</kbd> + <kbd>Enter</kbd> to post</span></span>' +
         solutionBox +
         '<div class="composer-actions">' +
           '<button type="button" class="btn btn-ghost btn-sm" data-composer-act="preview" aria-pressed="false">Preview</button>' +
@@ -515,7 +515,7 @@
       '<a class="muted" href="#comment-' + esc(c.id) + '" title="Link to this comment">' + ui.timeHtml(c.createdAt) + '</a>' +
       (c.editedAt && !c.deleted ? '<span class="muted edited" title="' + esc(util.fullDate(c.editedAt)) + '">edited</span>' : '') +
       (accepted ? '<span class="accepted-label">' + icon('check-circle') + 'Accepted answer</span>' : '') +
-      (c.isSolution && post.challenge && !c.deleted ? '<span class="pill pill-success">' + icon('target') + 'Solution</span>' : '') +
+      (c.isSolution && post.challenge && !c.deleted ? '<span class="pill pill-success">' + icon('cat-challenge') + 'Solution</span>' : '') +
       (isCollapsed ? '<span class="collapsed-note">' + util.plural(replyCount, 'reply', 'replies') + ' hidden</span>' : '') +
       (replyCount
         ? '<button type="button" class="btn btn-ghost btn-sm collapse-btn" data-act="collapse" data-id="' + esc(c.id) + '" aria-expanded="' + !isCollapsed + '" aria-label="' +
@@ -684,6 +684,11 @@
     if (!form) return;
     e.preventDefault();
     submitComposer(form);
+  });
+
+  // Tab indents and Enter continues lists in comment boxes (they're re-rendered, so attach on first focus).
+  comments.addEventListener('focusin', (e) => {
+    if (e.target.matches('.composer textarea')) F.editor.markdownKeys(e.target);
   });
 
   comments.addEventListener('keydown', (e) => {

@@ -165,7 +165,10 @@
     const label = clean ? languageLabel(clean) : '';
     return '<div class="code-block" data-lang="' + esc(clean) + '"' + (runnable ? ' data-runnable="' + esc(langId) + '"' : '') + '>' +
       '<div class="code-head"><span class="code-lang">' + esc(label) + '</span><div class="code-actions">' +
-      (runnable ? '<button type="button" class="btn btn-ghost btn-sm" data-code-action="try"><span class="i i-play" aria-hidden="true"></span>Run</button>' : '') +
+      (runnable
+        ? '<button type="button" class="btn btn-ghost btn-sm" data-code-action="sandbox" aria-label="Open in sandbox" title="Open in the code sandbox"><svg class="i bi" aria-hidden="true" focusable="false"><use href="#bi-nav-sandbox"/></svg><span class="btn-label">Sandbox</span></button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-code-action="try"><span class="i i-play" aria-hidden="true"></span>Run</button>'
+        : '') +
       '<button type="button" class="btn btn-ghost btn-sm" data-code-action="copy"><span class="i i-copy" aria-hidden="true"></span>Copy</button>' +
       '</div></div>' +
       '<pre><code>' + highlight(code.replace(/\n$/, ''), clean) + '</code></pre></div>';
@@ -280,6 +283,13 @@
         const code = block._playground ? block._playground.getCode() : block.querySelector('pre').textContent;
         const ok = await copyText(code);
         F.ui.toast(ok ? 'Code copied to clipboard' : "Couldn't copy. Select the code and copy it manually.", { type: ok ? 'success' : 'error' });
+      } else if (action === 'sandbox' && block.dataset.runnable) {
+        // The code travels in the link's #fragment, so the sandbox opens with it loaded.
+        const code = block._playground ? block._playground.getCode() : block.querySelector('pre').textContent;
+        const url = 'sandbox.html#lang=' + block.dataset.runnable + '&code=' + F.util.packText(code.replace(/\n$/, ''));
+        // While writing a post, keep the editor open: use a new tab.
+        if (document.body.dataset.page === 'submit') window.open(url, '_blank', 'noopener');
+        else location.href = url;
       } else if (action === 'try' && F.playground) {
         if (!block._playground) {
           const code = block.querySelector('pre').textContent;

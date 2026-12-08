@@ -14,6 +14,12 @@
   const TABS = ['posts', 'comments', 'solved', 'saved'];
   let tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'posts';
   let editingProfile = false;
+  // While editing: the picture and banner being tried out ({ avatar, banner, kind }).
+  let draft = null;
+
+  const BANNER_LABELS = { auto: 'Your colour', dusk: 'Dusk', circuit: 'Circuit', grid: 'Blueprint', aurora: 'Aurora', ember: 'Ember', paper: 'Paper', custom: 'Your image' };
+  const AVATAR_SIZE = 320;
+  const BANNER_SIZE = [1500, 500];
 
   function username() {
     const u = (params.get('u') || '').trim().toLowerCase();
@@ -21,6 +27,21 @@
     const me = auth.current();
     return me ? me.username : '';
   }
+
+  function mediaOf(user) {
+    return draft || { avatar: user.avatar || null, banner: user.banner || null, kind: user.banner ? 'custom' : user.bannerPreset || 'auto' };
+  }
+
+  /** The profile banner: an uploaded image, a preset, or a gradient in the member's own colour. */
+  function bannerHtml(user) {
+    const m = mediaOf(user);
+    const kind = m.kind === 'custom' && !m.banner ? 'auto' : m.kind;
+    return '<div class="profile-banner" data-banner="' + kind + '" style="--h:' + ui.avatarHue(user.username) + '" aria-hidden="true">' +
+      (kind === 'custom' ? '<img src="' + esc(ui.imageUrl(m.banner)) + '" alt="" decoding="async">' : '') + '</div>';
+  }
+
+  /** Avatar markup for a picture that may not be saved yet. */
+  const face = (name, src, cls) => ui.avatarWith(name, src, cls);
 
   /* ---------------------------------------------------------------- page */
 
@@ -70,8 +91,9 @@
 
     root.innerHTML =
       '<section class="card profile-head" aria-labelledby="profile-name">' +
+        bannerHtml(user) +
         '<div class="profile-top">' +
-          ui.avatar(user.username, 'lg') +
+          '<span class="profile-avatar">' + face(user.username, mediaOf(user).avatar, 'xl') + '</span>' +
           '<div>' +
             '<h1 class="profile-name" id="profile-name">' + esc(user.username) + '</h1>' +
             '<div class="profile-sub">' + ui.roleBadge(user.role, { always: true }) +
@@ -109,7 +131,29 @@
   }
 
   function profileForm(user) {
+    const m = mediaOf(user);
+    const hue = ui.avatarHue(user.username);
+    const option = (id) =>
+      '<label class="banner-option"' + (id === 'custom' && !m.banner ? ' hidden' : '') + '>' +
+        '<input type="radio" name="pf-banner" value="' + id + '"' + (m.kind === id ? ' checked' : '') + '>' +
+        '<span class="banner-swatch" data-banner="' + id + '" style="--h:' + hue + '">' +
+          (id === 'custom' && m.banner ? '<img src="' + esc(ui.imageUrl(m.banner)) + '" alt="">' : '') + '</span>' +
+        '<span class="banner-name">' + BANNER_LABELS[id] + '</span></label>';
+    const file = (id, label, hint) =>
+      '<label class="btn btn-secondary btn-sm file-btn">' + icon('upload') + '<span data-file-label>' + label + '</span>' +
+        '<input type="file" id="' + id + '" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="' + hint + '"></label>';
     return '<form class="profile-form" id="profile-form" novalidate' + (editingProfile ? '' : ' hidden') + '>' +
+      '<div class="field"><span class="label">Profile picture</span>' +
+        '<div class="media-row"><span id="pf-avatar-preview">' + face(user.username, m.avatar, 'md') + '</span>' +
+          file('pf-avatar', m.avatar ? 'Change picture' : 'Upload a picture', 'pf-avatar-hint') +
+          '<button type="button" class="btn btn-ghost btn-sm" data-remove-avatar' + (m.avatar ? '' : ' hidden') + '>' + icon('trash') + 'Remove</button>' +
+        '</div>' +
+        '<p class="hint" id="pf-avatar-hint">It’s cropped to a square. Without a picture, your initials are shown.</p></div>' +
+      '<fieldset class="field"><legend class="label">Banner</legend>' +
+        '<div class="banner-options">' + ['auto'].concat(db.bannerPresets, 'custom').map(option).join('') + '</div>' +
+        '<div class="media-row">' + file('pf-banner', 'Upload a banner', 'pf-banner-hint') + '</div>' +
+        '<p class="hint" id="pf-banner-hint">Wide images work best (about 3 : 1). The bottom fades into the page.</p></fieldset>' +
+      '<p class="error-text" id="pf-media-error" role="alert"></p>' +
       '<div class="field"><div class="label-row"><label class="label" for="pf-bio">Bio</label><span class="counter" id="pf-count" aria-hidden="true">' + (user.bio || '').length + ' / 160</span></div>' +
         '<textarea class="textarea" id="pf-bio" maxlength="160" rows="3" placeholder="e.g. Second-year CS student. Into Python and game dev.">' + esc(user.bio || '') + '</textarea></div>' +
       '<div class="field"><label class="label" for="pf-role">I am a…</label><select class="select" id="pf-role">' +
@@ -166,7 +210,7 @@
         : ui.emptyState({
           iconName: 'target', title: own ? 'No challenges solved yet' : '@' + name + ' hasn’t solved a challenge yet',
           text: own ? 'Challenges run right in your browser, in Python or JavaScript.' : '',
-          actions: own ? '<a class="btn btn-primary" href="index.html?cat=challenge">' + icon('target') + 'Browse challenges</a>' : '',
+          actions: own ? '<a class="btn btn-primary" href="index.html?cat=challenge">' + icon('cat-challenge') + 'Browse challenges</a>' : '',
         });
     } else if (tab === 'saved') {
       const saved = db.savedIds();
@@ -196,6 +240,45 @@
     renderTab(name, !!me && me.username === name);
   }
 
+  /** Show the draft picture and banner without re-rendering the form. */
+  function updatePreview(user) {
+    const m = mediaOf(user);
+    const banner = $('.profile-banner', root);
+    if (banner) banner.outerHTML = bannerHtml(user);
+    $('.profile-avatar', root).innerHTML = face(user.username, m.avatar, 'xl');
+    $('#pf-avatar-preview').innerHTML = face(user.username, m.avatar, 'md');
+    $('[data-remove-avatar]', root).hidden = !m.avatar;
+    $('#pf-avatar', root).closest('label').querySelector('[data-file-label]').textContent = m.avatar ? 'Change picture' : 'Upload a picture';
+    const custom = $('input[name="pf-banner"][value="custom"]', root).closest('label');
+    custom.hidden = !m.banner;
+    $('.banner-swatch', custom).innerHTML = m.banner ? '<img src="' + esc(ui.imageUrl(m.banner)) + '" alt="">' : '';
+    $$('input[name="pf-banner"]', root).forEach((r) => { r.checked = r.value === m.kind; });
+  }
+
+  async function onImagePicked(input) {
+    const me = auth.current();
+    const file = input.files && input.files[0];
+    if (!me || !file || !draft) return;
+    const err = $('#pf-media-error');
+    err.textContent = '';
+    const label = input.closest('label');
+    label.setAttribute('aria-busy', 'true');
+    try {
+      if (input.id === 'pf-avatar') {
+        draft.avatar = await ui.processImage(file, AVATAR_SIZE, AVATAR_SIZE, 120 * 1024);
+      } else {
+        draft.banner = await ui.processImage(file, BANNER_SIZE[0], BANNER_SIZE[1], 400 * 1024);
+        draft.kind = 'custom';
+      }
+      updatePreview(me);
+      ui.toast(input.id === 'pf-avatar' ? 'Picture ready. Save your profile to keep it.' : 'Banner ready. Save your profile to keep it.', { type: 'info' });
+    } catch (e) {
+      err.innerHTML = icon('alert-circle') + '<span>' + esc(e.message || 'That image couldn’t be used.') + '</span>';
+    }
+    label.removeAttribute('aria-busy');
+    input.value = '';
+  }
+
   /* ---------------------------------------------------------------- events */
 
   root.addEventListener('click', (e) => {
@@ -205,8 +288,18 @@
     if (t.closest('[data-signup]')) { ui.openAuth('signup'); return; }
     const tabBtn = t.closest('[role="tab"]');
     if (tabBtn) { selectTab(tabBtn.dataset.tab, false); return; }
+    if (t.closest('[data-remove-avatar]')) {
+      const me = auth.current();
+      if (!me || !draft) return;
+      draft.avatar = null;
+      updatePreview(me);
+      $('#pf-avatar').focus();
+      return;
+    }
     if (t.closest('[data-edit-profile]')) {
+      const me = auth.current();
       editingProfile = true;
+      draft = Object.assign({}, mediaOf(me));
       $('#profile-form').hidden = false;
       $('.profile-bio').hidden = true;
       t.closest('[data-edit-profile]').setAttribute('aria-expanded', 'true');
@@ -215,6 +308,7 @@
     }
     if (t.closest('[data-cancel-profile]')) {
       editingProfile = false;
+      draft = null;
       render();
       $('[data-edit-profile]').focus();
     }
@@ -240,13 +334,41 @@
     if (e.target.id === 'pf-bio') $('#pf-count').textContent = e.target.value.length + ' / 160';
   });
 
+  root.addEventListener('change', (e) => {
+    const me = auth.current();
+    if (!me || !draft) return;
+    if (e.target.type === 'file') onImagePicked(e.target);
+    else if (e.target.name === 'pf-banner') {
+      draft.kind = e.target.value;
+      updatePreview(me);
+    }
+  });
+
   root.addEventListener('submit', (e) => {
     if (e.target.id !== 'profile-form') return;
     e.preventDefault();
     const me = auth.current();
     if (!me) return;
+    const m = draft || mediaOf(me);
+    const patch = {};
+    if ((m.avatar || null) !== (me.avatar || null)) patch.avatar = m.avatar;
+    if (m.kind === 'custom' && m.banner) {
+      if (m.banner !== me.banner) patch.banner = m.banner;
+    } else if (m.kind === 'auto') {
+      if (me.banner || me.bannerPreset) Object.assign(patch, { banner: null, bannerPreset: null });
+    } else if (m.kind !== me.bannerPreset || me.banner) {
+      Object.assign(patch, { banner: null, bannerPreset: m.kind });
+    }
+    if (Object.keys(patch).length) {
+      const res = db.setMedia(patch);
+      if (!res.ok) {
+        $('#pf-media-error').innerHTML = icon('alert-circle') + '<span>' + esc(res.error) + '</span>';
+        return;
+      }
+    }
     db.updateProfile(me.username, { bio: $('#pf-bio').value.trim(), role: $('#pf-role').value });
     editingProfile = false;
+    draft = null;
     render();
     ui.renderUserArea();
     $('[data-edit-profile]').focus();
@@ -255,6 +377,7 @@
 
   const refresh = () => {
     editingProfile = false;
+    draft = null;
     render();
   };
   events.on('auth', refresh);

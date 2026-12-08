@@ -15,8 +15,81 @@
    * Small HTML helpers
    * ==================================================================== */
 
+  /* Navigation and category icons are two-tone SVG symbols from the sprite at the
+     top of each page (see tools/build-pages.js); the rest are small CSS-mask icons. */
+  const brandIcons = new Map();
   function icon(name, cls) {
+    if (!brandIcons.has(name)) brandIcons.set(name, !!document.getElementById('bi-' + name));
+    if (brandIcons.get(name)) {
+      return '<svg class="i bi' + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false"><use href="#bi-' + name + '"/></svg>';
+    }
     return '<span class="i i-' + name + (cls ? ' ' + cls : '') + '" aria-hidden="true"></span>';
+  }
+
+  /* Uploaded pictures are stored as data: URLs. Each one becomes a short blob: URL
+     once, so a face that appears twenty times on a page isn't twenty copies. */
+  const imageUrls = new Map();
+  function imageUrl(dataUrl) {
+    if (!dataUrl) return '';
+    if (!imageUrls.has(dataUrl)) {
+      let url = '';
+      try {
+        const comma = dataUrl.indexOf(',');
+        const type = dataUrl.slice(5, dataUrl.indexOf(';'));
+        const bin = atob(dataUrl.slice(comma + 1));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        url = URL.createObjectURL(new Blob([bytes], { type }));
+      } catch (e) { url = ''; }
+      imageUrls.set(dataUrl, url);
+    }
+    return imageUrls.get(dataUrl);
+  }
+
+  /**
+   * Turn an uploaded file into a small, re-encoded image: cropped to fill w×h
+   * (never enlarged), as WebP (JPEG where WebP can't be made). Re-drawing through
+   * a canvas also drops metadata such as GPS location. Resolves to a data: URL.
+   */
+  async function processImage(file, w, h, maxBytes) {
+    if (!file || !/^image\/(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.type)) {
+      throw new Error('Choose a PNG, JPEG, WebP or GIF image.');
+    }
+    if (file.size > 20 * 1024 * 1024) throw new Error('That image is over 20 MB. Choose a smaller one.');
+    let img;
+    try {
+      img = await createImageBitmap(file);
+    } catch (e) {
+      img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        const url = URL.createObjectURL(file);
+        el.onload = () => { URL.revokeObjectURL(url); resolve(el); };
+        el.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That image couldn’t be opened.')); };
+        el.src = url;
+      });
+    }
+    const iw = img.width;
+    const ih = img.height;
+    if (!iw || !ih) throw new Error('That image couldn’t be opened.');
+    const scale = Math.min(1, Math.max(w / iw, h / ih)); // fill the frame, but don't upscale
+    const cw = Math.max(1, Math.round(Math.min(w, iw * scale)));
+    const ch = Math.max(1, Math.round(Math.min(h, ih * scale)));
+    const sw = cw / scale;
+    const sh = ch / scale;
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, cw, ch);
+    if (img.close) img.close();
+    let out = '';
+    for (const q of [0.86, 0.78, 0.68, 0.56]) {
+      out = canvas.toDataURL('image/webp', q);
+      if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/jpeg', q);
+      if (!maxBytes || out.length * 0.75 <= maxBytes) break;
+    }
+    return out;
   }
 
   const AVATAR_HUES = [212, 252, 280, 318, 345, 14, 162, 188, 232, 298, 200, 268];
@@ -25,9 +98,18 @@
     const s = parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] || '?')[0];
     return s.toUpperCase();
   }
+  function avatarHue(username) {
+    return AVATAR_HUES[util.hash(username || '?') % AVATAR_HUES.length];
+  }
+  /** Avatar with a given picture (a data: URL, or null for initials), e.g. one not saved yet. */
+  function avatarWith(username, dataUrl, cls) {
+    const src = dataUrl ? imageUrl(dataUrl) : '';
+    return '<span class="avatar' + (src ? ' has-img' : '') + (cls ? ' ' + cls : '') + '" style="--h:' + avatarHue(username) + '" aria-hidden="true">' +
+      (src ? '<img src="' + esc(src) + '" alt="" decoding="async">' : esc(initials(username))) + '</span>';
+  }
   function avatar(username, cls) {
-    const hue = AVATAR_HUES[util.hash(username || '?') % AVATAR_HUES.length];
-    return '<span class="avatar' + (cls ? ' ' + cls : '') + '" style="--h:' + hue + '" aria-hidden="true">' + esc(initials(username)) + '</span>';
+    const user = username ? db.user(username) : null;
+    return avatarWith(username, user && user.avatar, cls);
   }
 
   function roleBadge(roleId, { always = false } = {}) {
@@ -318,6 +400,7 @@
     solve: 'Log in to save your progress and share your solution.',
     saved: 'Log in to see the posts you saved.',
     accept: 'Log in to manage your post.',
+    'add-account': 'Log in to another account or create a new one. You can switch between them from the account menu.',
   };
 
   let authDialog = null;
@@ -334,7 +417,7 @@
 
   function rulesList(id) {
     return '<ul class="pw-rules" id="' + id + '" aria-label="Password requirements">' +
-      auth.passwordRules('').map((r) => '<li data-rule="' + r.id + '">' + icon('check') + '<span>' + esc(r.label) + '</span><span class="sr-only rule-state"> (not met yet)</span></li>').join('') +
+      auth.passwordRules('').map((r) => '<li data-rule="' + r.id + '">' + icon('circle') + '<span>' + esc(r.label) + '</span><span class="sr-only rule-state"> (not met yet)</span></li>').join('') +
       '</ul>';
   }
 
@@ -404,7 +487,7 @@
     // Switch views
     d.addEventListener('click', (e) => {
       const b = e.target.closest('[data-auth-view]');
-      if (b) setAuthView(b.dataset.authView, { focus: true });
+      if (b) setAuthView(b.dataset.authView, { focus: true, animate: true });
     });
 
     // Show / hide password (one button per field)
@@ -431,7 +514,7 @@
         const li = $('#' + listId + ' [data-rule="' + r.id + '"]', d);
         li.classList.toggle('ok', r.ok);
         li.classList.toggle('bad', !r.ok && touched && input.value.length > 0);
-        li.querySelector('.i').className = 'i i-' + (r.ok ? 'check-circle' : (touched && input.value ? 'x-circle' : 'check'));
+        li.querySelector('.i').className = 'i i-' + (r.ok ? 'check-circle' : (touched && input.value ? 'x-circle' : 'circle'));
         li.querySelector('.rule-state').textContent = r.ok ? ' (met)' : ' (not met yet)';
       });
     };
@@ -618,16 +701,67 @@
     });
   }
 
-  function setAuthView(view, { focus = false } = {}) {
+  /* Switching between log in / sign up / reset: the old form slides out, the new one
+     slides in from the side you're heading to, and the dialog grows or shrinks to fit. */
+  const VIEW_ORDER = { login: 0, signup: 1, forgot: 1 };
+  let authView = 'login';
+  let viewAnims = [];
+  let viewCleanup = null;
+
+  function setAuthView(view, { focus = false, animate = false } = {}) {
     const d = authDialog;
-    $$('.auth-form', d).forEach((f) => { f.hidden = f.dataset.view !== view; });
+    // A switch while the last one is still moving: settle everything at once.
+    viewAnims.forEach((a) => a.cancel());
+    viewAnims = [];
+    if (viewCleanup) viewCleanup();
+    const body = $('.dialog-body', d);
+    const from = $('.auth-form[data-view="' + authView + '"]', d);
+    const to = $('.auth-form[data-view="' + view + '"]', d);
+    const motion = animate && view !== authView && d.open && !reducedMotion();
+    const h0 = motion ? body.getBoundingClientRect().height : 0;
+    const fromTop = motion ? from.offsetTop : 0;
+    const dir = VIEW_ORDER[view] > VIEW_ORDER[authView] ? 1 : -1;
+    authView = view;
+
+    $$('.auth-form', d).forEach((f) => { f.hidden = f !== to; });
     $('.auth-tabs', d).hidden = view === 'forgot';
     $$('.auth-tabs button', d).forEach((b) => b.setAttribute('aria-pressed', b.dataset.authView === view));
     const titles = { login: 'Welcome back', signup: 'Join Find<span class="accent-it">it</span>', forgot: 'Reset your password' };
     $('#auth-title', d).innerHTML = titles[view];
+
+    if (motion) {
+      const h1 = body.getBoundingClientRect().height;
+      const ease = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
+      body.classList.add('is-switching');
+      // Keep the old form on screen (inert, out of the flow) while it slides away.
+      from.hidden = false;
+      from.inert = true;
+      Object.assign(from.style, { position: 'absolute', top: fromTop + 'px', left: to.offsetLeft + 'px', width: to.offsetWidth + 'px' });
+      const out = from.animate(
+        [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(' + (-dir * 36) + 'px)' }],
+        { duration: 180, easing: 'ease-in', fill: 'forwards' });
+      const grow = body.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: ease });
+      const enter = to.animate(
+        [{ opacity: 0, transform: 'translateX(' + (dir * 36) + 'px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 300, delay: 60, easing: ease, fill: 'backwards' });
+      const title = $('#auth-title', d).animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+      viewAnims = [out, grow, enter, title];
+      const cleanup = () => {
+        if (viewCleanup !== cleanup) return;
+        viewCleanup = null;
+        out.cancel();
+        from.hidden = from !== $('.auth-form[data-view="' + authView + '"]', d);
+        from.inert = false;
+        from.removeAttribute('style');
+        body.classList.remove('is-switching');
+      };
+      viewCleanup = cleanup;
+      grow.onfinish = cleanup;
+    }
+
     if (focus) {
-      const first = $('.auth-form[data-view="' + view + '"] input:not([type=radio])', d);
-      if (first) first.focus();
+      const first = $('input:not([type=radio])', to);
+      if (first) first.focus({ preventScroll: true });
     }
   }
 
@@ -647,7 +781,7 @@
 
   function authSucceeded(message) {
     $$('form', authDialog).forEach((f) => f.reset());
-    $$('.pw-rules li', authDialog).forEach((l) => { l.className = ''; l.querySelector('.i').className = 'i i-check'; });
+    $$('.pw-rules li', authDialog).forEach((l) => { l.className = ''; l.querySelector('.i').className = 'i i-circle'; });
     $$('#su-match, #fp-match', authDialog).forEach((m) => { m.className = 'hint'; m.textContent = ''; });
     $$('input', authDialog).forEach((i) => { i.removeAttribute('aria-invalid'); delete i.dataset.touched; });
     const msg = $('#su-username-msg', authDialog);
@@ -752,14 +886,161 @@
     btn.innerHTML = avatar(user.username) + icon('chevron-down') + '<span class="sr-only">Account menu for @' + esc(user.username) + '</span>';
     btn.removeAttribute('aria-label');
     $$('[data-nav="profile"] a').forEach((a) => { a.href = 'user.html?u=' + encodeURIComponent(user.username); });
+    const others = auth.accounts().filter((a) => a.username !== user.username);
+    const switcher = others.map((a) => {
+      const unread = db.unreadCount(a.username);
+      return '<button type="button" class="menu-item account-item" role="menuitem" data-switch="' + esc(a.username) + '">' +
+        avatar(a.username) + '<span class="account-name">Switch to @' + esc(a.username) + '</span>' +
+        (unread ? '<span class="menu-badge">' + (unread > 9 ? '9+' : unread) + '<span class="sr-only"> unread notifications</span></span>' : '') +
+        '</button>';
+    }).join('');
     menu.innerHTML =
       '<div class="menu-head">' + avatar(user.username) + '<div><strong>@' + esc(user.username) + '</strong><span>' +
         util.compact(db.reputation(user.username)) + ' reputation · ' + esc(taxonomy.role(user.role).label) + '</span></div></div>' +
-      '<a class="menu-item" role="menuitem" href="user.html?u=' + encodeURIComponent(user.username) + '">' + icon('user') + 'Your profile</a>' +
-      '<a class="menu-item" role="menuitem" href="index.html?saved=1">' + icon('bookmark') + 'Saved posts</a>' +
-      '<a class="menu-item" role="menuitem" href="submit.html">' + icon('plus') + 'Create post</a>' +
+      '<a class="menu-item" role="menuitem" href="user.html?u=' + encodeURIComponent(user.username) + '">' + icon('nav-profile') + 'Your profile</a>' +
+      '<a class="menu-item" role="menuitem" href="index.html?saved=1">' + icon('nav-saved') + 'Saved posts</a>' +
+      '<a class="menu-item" role="menuitem" href="sandbox.html">' + icon('nav-sandbox') + 'Code sandbox</a>' +
       '<div class="menu-sep" role="separator"></div>' +
-      '<button type="button" class="menu-item" role="menuitem" data-action="logout">' + icon('logout') + 'Log out</button>';
+      (others.length ? '<div role="group" aria-label="Other accounts on this device"><div class="menu-label" aria-hidden="true">Other accounts</div>' + switcher + '</div>' : '') +
+      '<button type="button" class="menu-item" role="menuitem" data-action="add-account">' + icon('user-plus') + 'Add another account</button>' +
+      '<div class="menu-sep" role="separator"></div>' +
+      '<button type="button" class="menu-item" role="menuitem" data-action="logout">' + icon('logout') +
+        (others.length ? 'Log out of @' + esc(user.username) : 'Log out') + '</button>' +
+      (others.length ? '<button type="button" class="menu-item" role="menuitem" data-action="logout-all">' + icon('logout') + 'Log out of all accounts</button>' : '');
+    renderNotifBadge();
+  }
+
+  /* ======================================================================
+   * Notifications: a bell in the header with an unread count and a panel.
+   * ==================================================================== */
+
+  function notifText(n, post) {
+    const who = '<strong>@' + esc(n.actor || '') + '</strong>';
+    const title = '<strong>' + esc(post ? post.title : 'a post') + '</strong>';
+    switch (n.type) {
+      case 'comment': return who + ' commented on your post ' + title;
+      case 'reply': return who + ' replied to your comment on ' + title;
+      case 'solution': return who + ' shared a solution to your challenge ' + title;
+      case 'accepted': return who + ' accepted your answer on ' + title;
+      case 'solved': return who + ' solved your challenge ' + title;
+      default: return 'Welcome to Findit! Read the community guidelines to see how things work, or try a coding challenge.';
+    }
+  }
+
+  function notifHref(n) {
+    if (n.type === 'welcome') return 'guidelines.html';
+    return 'post.html?id=' + encodeURIComponent(n.postId) + (n.commentId ? '#comment-' + encodeURIComponent(n.commentId) : '');
+  }
+
+  function notifItems() {
+    const comments = new Map(db.allComments().map((c) => [c.id, c]));
+    return db.notifications().map((n) => {
+      const post = n.postId ? db.post(n.postId) : null;
+      if (n.type !== 'welcome' && !post) return ''; // the post was deleted
+      const c = n.commentId ? comments.get(n.commentId) : null;
+      const excerpt = c && !c.deleted && n.type !== 'solution' && n.type !== 'accepted' ? util.excerpt(c.body, 110) : '';
+      return '<li><a class="notif-item' + (n.read ? '' : ' is-unread') + '" href="' + notifHref(n) + '" data-notif="' + esc(n.id) + '">' +
+        (n.actor ? avatar(n.actor) : '<span class="avatar notif-brand" aria-hidden="true">' + icon('nav-bell') + '</span>') +
+        '<span class="notif-body">' + (n.read ? '' : '<span class="sr-only">New: </span>') +
+          '<span class="notif-text">' + notifText(n, post) + '</span>' +
+          (excerpt ? '<span class="notif-excerpt">' + esc(excerpt) + '</span>' : '') +
+          '<span class="notif-time">' + util.timeAgo(n.at) + '</span>' +
+        '</span>' +
+        (n.read ? '' : '<span class="notif-dot" aria-hidden="true"></span>') +
+        '</a></li>';
+    }).join('');
+  }
+
+  function renderNotifPanel() {
+    const panel = $('#notif-panel');
+    if (!panel || !auth.current()) return;
+    const items = notifItems();
+    const unread = db.unreadCount();
+    panel.innerHTML =
+      '<div class="notif-head"><h2 class="notif-title" id="notif-title" tabindex="-1">Notifications</h2>' +
+        (unread ? '<button type="button" class="link-btn" data-notif-read-all>Mark all as read</button>' : '') + '</div>' +
+      (items
+        ? '<ul class="notif-list" aria-labelledby="notif-title">' + items + '</ul>'
+        : '<div class="notif-empty">' + icon('nav-bell') + '<p><strong>No notifications yet</strong></p><p>When someone comments on your posts, replies to you or solves your challenges, you’ll see it here.</p></div>');
+  }
+
+  let lastUnread = null;
+  function renderNotifBadge() {
+    const btn = $('.notif-btn');
+    if (!btn) return;
+    const user = auth.current();
+    const unread = user ? db.unreadCount() : 0;
+    const badge = $('.notif-count', btn);
+    badge.hidden = !unread;
+    badge.textContent = unread > 9 ? '9+' : String(unread);
+    btn.setAttribute('aria-label', unread ? 'Notifications, ' + unread + ' unread' : 'Notifications');
+    const panel = $('#notif-panel');
+    if (panel && !panel.hidden) renderNotifPanel();
+    lastUnread = user ? unread : null;
+  }
+
+  function setupNotifications() {
+    const btn = $('.notif-btn');
+    const panel = $('#notif-panel');
+    if (!btn || !panel) return;
+    const open = () => {
+      renderNotifPanel();
+      panel.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      $('#notif-title', panel).focus();
+    };
+    const close = (refocus) => {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (refocus) btn.focus();
+    };
+    btn.addEventListener('click', () => (panel.hidden ? open() : close()));
+    document.addEventListener('click', (e) => {
+      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) close();
+    });
+    panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(true); }
+    });
+    // It's a non-modal panel: tabbing out of it closes it.
+    panel.addEventListener('focusout', (e) => {
+      if (e.relatedTarget && !panel.contains(e.relatedTarget) && e.relatedTarget !== btn) close();
+    });
+    panel.addEventListener('click', (e) => {
+      if (e.target.closest('[data-notif-read-all]')) {
+        db.markRead();
+        $('#notif-title', panel).focus();
+        return;
+      }
+      const item = e.target.closest('[data-notif]');
+      if (item) {
+        db.markRead([item.dataset.notif]);
+        close();
+        // Same post, different comment: the page won't reload, so jump there ourselves.
+        const url = new URL(item.href, location.href);
+        if (url.pathname === location.pathname && url.search === location.search && url.hash) {
+          e.preventDefault();
+          history.replaceState(null, '', url.hash);
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        }
+      }
+    });
+
+    events.on('notifications', (recipient) => {
+      const before = lastUnread;
+      renderNotifBadge();
+      renderUserArea();
+      // Something new arrived from another tab (core sends no recipient then): say so.
+      if (recipient === undefined && before !== null && lastUnread > before && panel.hidden) {
+        const n = db.notifications().find((x) => !x.read);
+        const post = n && n.postId ? db.post(n.postId) : null;
+        if (n) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = notifText(n, post);
+          toast(tmp.textContent, { type: 'info', action: { label: 'View', onClick: () => { location.href = notifHref(n); } } });
+        }
+      }
+    });
   }
 
   function setupUserMenu() {
@@ -794,10 +1075,35 @@
       else if (e.key === 'Tab') close();
     });
     menu.addEventListener('click', (e) => {
+      const sw = e.target.closest('[data-switch]');
+      if (sw) {
+        close(true);
+        const name = sw.dataset.switch;
+        if (auth.switchTo(name)) {
+          const unread = db.unreadCount(name);
+          toast('Switched to @' + name + (unread ? '. You have ' + util.plural(unread, 'unread notification') + '.' : '.'), { type: 'success' });
+        }
+        return;
+      }
+      if (e.target.closest('[data-action="add-account"]')) {
+        close(true);
+        openAuth('login', { reason: 'add-account' });
+        return;
+      }
       if (e.target.closest('[data-action="logout"]')) {
         close();
-        auth.logout();
-        toast("You've been logged out.", { type: 'info' });
+        const was = auth.current();
+        const next = auth.logout();
+        if (next) {
+          btn.focus();
+          toast('Logged out of @' + was.username + '. You’re now using @' + next.username + '.', { type: 'info' });
+        } else toast("You've been logged out.", { type: 'info' });
+        return;
+      }
+      if (e.target.closest('[data-action="logout-all"]')) {
+        close();
+        auth.logoutAll();
+        toast("You've been logged out of all accounts.", { type: 'info' });
       }
     });
   }
@@ -910,7 +1216,63 @@
     syncClear();
   }
 
+  /* ======================================================================
+   * Segmented controls: one highlight ("thumb") slides to the pressed option.
+   * Works for every .seg on the page, including ones rendered later, because it
+   * follows aria-pressed / aria-selected instead of needing extra calls.
+   * ==================================================================== */
+
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function placeThumb(seg, animate) {
+    const thumb = seg._thumb;
+    if (!seg.contains(thumb)) seg.prepend(thumb); // the seg's buttons were re-rendered
+    const on = $$('button', seg).find((b) => !b.hidden &&
+      (b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true'));
+    if (!on || !on.offsetWidth) {
+      thumb.classList.remove('is-on');
+      return;
+    }
+    // Appearing (or resizing) jumps straight into place; only a change of option slides.
+    const slide = animate && thumb.classList.contains('is-on') && !reducedMotion();
+    if (!slide) thumb.classList.remove('is-ready');
+    thumb.style.setProperty('--thumb-x', on.offsetLeft + 'px');
+    thumb.style.setProperty('--thumb-y', on.offsetTop + 'px');
+    thumb.style.setProperty('--thumb-w', on.offsetWidth + 'px');
+    thumb.style.setProperty('--thumb-h', on.offsetHeight + 'px');
+    thumb.classList.add('is-on');
+    if (!slide) {
+      void thumb.offsetWidth; // apply the jump before turning transitions back on
+      thumb.classList.add('is-ready');
+    }
+  }
+
+  function enhanceSeg(seg) {
+    const thumb = document.createElement('span');
+    thumb.className = 'seg-thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    seg._thumb = thumb;
+    seg.prepend(thumb);
+    seg.classList.add('has-thumb');
+    new MutationObserver(() => placeThumb(seg, true))
+      .observe(seg, { attributes: true, subtree: true, attributeFilter: ['aria-pressed', 'aria-selected', 'hidden'] });
+    if ('ResizeObserver' in window) new ResizeObserver(() => placeThumb(seg, false)).observe(seg);
+    placeThumb(seg, false);
+  }
+
+  function setupSegs() {
+    const scan = () => $$('.seg:not(.has-thumb)').forEach(enhanceSeg);
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; scan(); });
+    }).observe(document.body, { childList: true, subtree: true });
+    scan();
+  }
+
   function initShell({ page }) {
+    setupSegs();
     applyThemeButtons();
     $$('.theme-toggle').forEach((b) => b.addEventListener('click', toggleTheme));
     $$('[data-auth-open]').forEach((b) => b.addEventListener('click', () => openAuth(b.dataset.authOpen)));
@@ -924,9 +1286,10 @@
     setupSearch(page);
     setupDrawer();
     setupUserMenu();
+    setupNotifications();
     renderUserArea();
     if (page !== 'home') renderCategoryNav(null, null);
-    if (page === 'guidelines') setCurrentNav('guidelines');
+    if (page === 'guidelines' || page === 'sandbox') setCurrentNav(page);
     showFlash();
 
     events.on('auth', renderUserArea);
@@ -944,7 +1307,7 @@
   const modKey = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
 
   F.ui = {
-    modKey, $, $$, icon, avatar, roleBadge, timeHtml, feedUrl, catPill, langPill, tagPill, diffPill, highlightText,
+    modKey, $, $$, icon, avatar, avatarWith, avatarHue, imageUrl, processImage, roleBadge, timeHtml, feedUrl, catPill, langPill, tagPill, diffPill, highlightText,
     voteHtml, syncVoteControls, postCard, emptyState, toast, flash, confirm, makeDialog,
     openAuth, requireAuth, renderCategoryNav, setCurrentNav, renderUserArea,
   };

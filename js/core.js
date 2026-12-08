@@ -115,6 +115,24 @@
       return util.clip(util.toPlainText(md, { dropTables: true }), max);
     },
 
+    /** Text → URL-safe base64 (UTF-8), for putting code in a link. */
+    packText(text) {
+      const bytes = new TextEncoder().encode(String(text));
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    },
+
+    /** The reverse of packText; null if the text is damaged. */
+    unpackText(packed) {
+      try {
+        const bin = atob(String(packed).replace(/-/g, '+').replace(/_/g, '/'));
+        return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+      } catch (e) {
+        return null;
+      }
+    },
+
     isIdentifier(s) {
       return /^[A-Za-z_][A-Za-z0-9_]*$/.test(s || '');
     },
@@ -203,6 +221,20 @@
       memory.delete(key);
       try { localStorage.removeItem(PREFIX + key); } catch (e) { /* ignore */ }
     },
+    /**
+     * Like set(), but only keeps the new value if the browser actually stored it
+     * (used for images, which can hit the storage limit). Returns true on success.
+     */
+    setStrict(key, value) {
+      try {
+        localStorage.setItem(PREFIX + key, JSON.stringify(value));
+      } catch (e) {
+        return false;
+      }
+      cache.set(key, value);
+      memory.set(key, value);
+      return true;
+    },
     /** Read-modify-write helper. */
     update(key, fallback, fn) {
       const current = store.get(key, fallback);
@@ -220,7 +252,8 @@
     cache.delete(key);
     memory.delete(key);
     events.emit('external-change', key);
-    if (key === 'session' || key === 'users') events.emit('auth');
+    if (key === 'session' || key === 'users' || key === 'accounts' || key === 'media') events.emit('auth');
+    if (key === 'notifications') events.emit('notifications');
   });
 
   /* ======================================================================
@@ -294,6 +327,27 @@
     return s && s.username ? s.username : null;
   }
 
+  function isLocalUser(username) {
+    return !!username && store.get('users', []).some((u) => u.username === username);
+  }
+
+  /* Profile pictures and banners: data: URLs produced by the browser (re-encoded
+     through a canvas), kept apart from the account records. */
+  const SAFE_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/; // checked when saving
+  const IMAGE_PREFIX = /^data:image\/(png|jpeg|webp);base64,/; // cheap check when reading
+  const BANNER_PRESETS = ['dusk', 'circuit', 'grid', 'aurora', 'ember', 'paper'];
+
+  /* Notifications go to local accounts only: demo accounts can't log in to read them. */
+  const NOTIFY_MAX = 300;
+  function notify(to, data) {
+    if (!to || to === data.actor || !isLocalUser(to)) return;
+    store.update('notifications', [], (list) => {
+      list.push(Object.assign({ id: util.uid('n'), to, at: Date.now(), read: false }, data));
+      return list.length > NOTIFY_MAX ? list.slice(list.length - NOTIFY_MAX) : list;
+    });
+    events.emit('notifications', to);
+  }
+
   /** Sum of every local account's votes, per post and per comment. */
   function voteTotals() {
     const all = store.get('votes', {});
@@ -326,10 +380,54 @@
       }
       const local = store.get('users', []).find((u) => u.username === username);
       if (!local) return null;
+      const media = db.media(username);
       return {
         username: local.username, role: local.role, bio: local.bio || '', baseRep: 1, isSeed: false,
         joinedAt: local.joinedAt, solved: [],
+        avatar: media.avatar, banner: media.banner, bannerPreset: media.bannerPreset,
       };
+    },
+
+    /** { avatar, banner, bannerPreset } for a local account (nulls when unset or invalid). */
+    media(username) {
+      const m = (store.get('media', {}) || {})[username] || {};
+      return {
+        avatar: typeof m.avatar === 'string' && IMAGE_PREFIX.test(m.avatar) ? m.avatar : null,
+        banner: typeof m.banner === 'string' && IMAGE_PREFIX.test(m.banner) ? m.banner : null,
+        bannerPreset: BANNER_PRESETS.includes(m.bannerPreset) ? m.bannerPreset : null,
+      };
+    },
+
+    bannerPresets: BANNER_PRESETS,
+
+    /**
+     * Change the logged-in user's picture or banner. patch: { avatar?, banner?, bannerPreset? },
+     * where null removes. Returns { ok } or { ok: false, error }.
+     */
+    setMedia(patch) {
+      const user = currentUsername();
+      if (!user || !isLocalUser(user)) return { ok: false, error: 'Log in to change your profile.' };
+      for (const k of ['avatar', 'banner']) {
+        if (patch[k] != null && !(typeof patch[k] === 'string' && SAFE_IMAGE.test(patch[k]))) {
+          return { ok: false, error: 'That file isn’t a supported image. Use a PNG, JPEG or WebP.' };
+        }
+      }
+      if (patch.bannerPreset != null && !BANNER_PRESETS.includes(patch.bannerPreset)) return { ok: false, error: 'Unknown banner.' };
+      const all = JSON.parse(JSON.stringify(store.get('media', {}) || {}));
+      const mine = Object.assign({}, all[user]);
+      ['avatar', 'banner', 'bannerPreset'].forEach((k) => {
+        if (!(k in patch)) return;
+        if (patch[k] == null) delete mine[k];
+        else mine[k] = patch[k];
+      });
+      if (patch.banner) delete mine.bannerPreset;
+      if (patch.bannerPreset) delete mine.banner;
+      all[user] = mine;
+      if (!store.setStrict('media', all)) {
+        return { ok: false, error: 'Your browser’s storage for this site is full, so the image couldn’t be saved. Try a smaller image.' };
+      }
+      events.emit('profile', user);
+      return { ok: true };
     },
 
     users() {
@@ -461,6 +559,13 @@
       if (isSolution) comment.isSolution = true;
       store.update('comments', [], (list) => { list.push(comment); return list; });
       events.emit('comments', postId);
+      const post = db.post(postId);
+      const parent = parentId ? db.allComments().find((c) => c.id === parentId) : null;
+      const base = { actor: author, postId, commentId: comment.id };
+      if (parent && !parent.deleted) notify(parent.author, Object.assign({ type: 'reply' }, base));
+      if (post && (!parent || parent.author !== post.author)) {
+        notify(post.author, Object.assign({ type: isSolution ? 'solution' : 'comment' }, base));
+      }
       return comment;
     },
 
@@ -566,6 +671,9 @@
       if (!post || post.author !== currentUsername() || post.isSeed) return false;
       store.update('accepted', {}, (a) => { a[postId] = commentId || null; return a; });
       events.emit('comments', postId);
+      const answer = commentId && db.allComments().find((c) => c.id === commentId);
+      const already = answer && store.get('notifications', []).some((n) => n.type === 'accepted' && n.commentId === commentId);
+      if (answer && !already) notify(answer.author, { type: 'accepted', actor: post.author, postId, commentId });
       return true;
     },
 
@@ -590,6 +698,8 @@
         return s;
       });
       events.emit('solves', challengeId);
+      const post = db.post(challengeId);
+      if (post) notify(post.author, { type: 'solved', actor: user, postId: challengeId });
       return true;
     },
 
@@ -623,6 +733,37 @@
         else d[key][challengeId + ':' + lang] = code;
         return d;
       });
+    },
+
+    /* ---------- notifications ---------- */
+
+    /** Newest first. */
+    notifications(username) {
+      const user = username || currentUsername();
+      if (!user) return [];
+      return store.get('notifications', []).filter((n) => n.to === user).sort((a, b) => b.at - a.at);
+    },
+
+    unreadCount(username) {
+      const user = username || currentUsername();
+      return store.get('notifications', []).filter((n) => n.to === user && !n.read).length;
+    },
+
+    /** Mark some (ids) or all of the current user's notifications as read. */
+    markRead(ids) {
+      const user = currentUsername();
+      if (!user) return;
+      let changed = false;
+      store.update('notifications', [], (list) => {
+        list.forEach((n) => {
+          if (n.to === user && !n.read && (!ids || ids.includes(n.id))) {
+            n.read = true;
+            changed = true;
+          }
+        });
+        return list;
+      });
+      if (changed) events.emit('notifications', user);
     },
 
     /* ---------- reputation & badges ---------- */
@@ -784,6 +925,18 @@
   const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+  /** Make `username` the active account and remember it in the account switcher. */
+  function signIn(username) {
+    const previous = currentUsername(); // stays available in the switcher
+    store.update('accounts', [], (list) => {
+      const rest = list.filter((n) => n !== username);
+      if (previous && previous !== username && !rest.includes(previous) && isLocalUser(previous)) rest.push(previous);
+      return rest.concat(username);
+    });
+    store.set('session', { username });
+    events.emit('auth');
+  }
+
   const auth = {
     passwordRules(pw) {
       return [
@@ -854,8 +1007,8 @@
         pw: await hashPassword(password),
       };
       store.update('users', [], (users) => { users.push(user); return users; });
-      store.set('session', { username: user.username });
-      events.emit('auth');
+      signIn(user.username);
+      notify(user.username, { type: 'welcome', actor: null });
       return { ok: true, user: db.user(user.username) };
     },
 
@@ -869,12 +1022,41 @@
         }
         return { ok: false, error: 'That email/username and password combination is incorrect.' };
       }
-      store.set('session', { username: user.username });
-      events.emit('auth');
+      signIn(user.username);
       return { ok: true, user: db.user(user.username) };
     },
 
+    /**
+     * Accounts signed in on this device, current one first (like an email app's
+     * account switcher). Switching between them doesn't ask for the password again.
+     */
+    accounts() {
+      const current = currentUsername();
+      const names = store.get('accounts', []).filter((n) => n !== current);
+      if (current) names.unshift(current);
+      return names.map((n) => db.user(n)).filter((u) => u && !u.isSeed);
+    },
+
+    switchTo(username) {
+      if (!store.get('accounts', []).includes(username) || !isLocalUser(username)) return false;
+      store.set('session', { username });
+      events.emit('auth');
+      return true;
+    },
+
+    /** Log out of the current account; returns the account switched to, if another is signed in. */
     logout() {
+      const current = currentUsername();
+      const rest = store.get('accounts', []).filter((n) => n !== current && isLocalUser(n));
+      store.set('accounts', rest);
+      if (rest.length) store.set('session', { username: rest[0] });
+      else store.remove('session');
+      events.emit('auth');
+      return rest.length ? db.user(rest[0]) : null;
+    },
+
+    logoutAll() {
+      store.set('accounts', []);
       store.remove('session');
       events.emit('auth');
     },
@@ -893,8 +1075,7 @@
         u.pw = pw;
         return list;
       });
-      store.set('session', { username: user.username });
-      events.emit('auth');
+      signIn(user.username);
       return { ok: true, user: db.user(user.username) };
     },
 

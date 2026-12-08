@@ -131,12 +131,14 @@
             '<div class="md-editor" id="md-editor">' +
               '<div class="md-toolbar">' +
                 '<div class="md-tools" role="toolbar" aria-label="Formatting" aria-controls="f-body">' +
-                  '<button type="button" class="btn-icon" data-md="bold" aria-label="Bold" title="Bold (Ctrl+B)">' + icon('bold') + '</button>' +
-                  '<button type="button" class="btn-icon" data-md="italic" aria-label="Italic" title="Italic (Ctrl+I)">' + icon('italic') + '</button>' +
+                  '<button type="button" class="btn-icon" data-md="bold" aria-label="Bold" title="Bold (' + ui.modKey + '+B)">' + icon('bold') + '</button>' +
+                  '<button type="button" class="btn-icon" data-md="italic" aria-label="Italic" title="Italic (' + ui.modKey + '+I)">' + icon('italic') + '</button>' +
                   '<button type="button" class="btn-icon" data-md="code" aria-label="Inline code" title="Inline code">' + icon('code') + '</button>' +
                   '<button type="button" class="btn-icon" data-md="block" aria-label="Code block" title="Code block">' + icon('file-code') + '</button>' +
-                  '<button type="button" class="btn-icon" data-md="link" aria-label="Link" title="Link (Ctrl+K)">' + icon('link') + '</button>' +
+                  '<button type="button" class="btn-icon" data-md="link" aria-label="Link" title="Link (' + ui.modKey + '+K)">' + icon('link') + '</button>' +
                   '<button type="button" class="btn-icon" data-md="list" aria-label="Bulleted list" title="Bulleted list">' + icon('list') + '</button>' +
+                  '<button type="button" class="btn-icon" data-md="outdent" aria-label="Outdent" title="Outdent (Shift+Tab)">' + icon('outdent') + '</button>' +
+                  '<button type="button" class="btn-icon" data-md="indent" aria-label="Indent" title="Indent (Tab)">' + icon('indent') + '</button>' +
                 '</div>' +
                 '<div class="seg" role="group" aria-label="Editor view">' +
                   '<button type="button" data-view="write" aria-pressed="true">Write</button>' +
@@ -146,7 +148,7 @@
               '<textarea id="f-body" maxlength="' + LIMITS.body + '" aria-describedby="body-hint body-error"></textarea>' +
               '<div class="md-preview prose" id="md-preview" hidden></div>' +
             '</div>' +
-            '<p class="hint" id="body-hint">Markdown works. Put code between two lines of <code>~~~python</code> and <code>~~~</code> (or <code>```</code>) to highlight it. Python and JavaScript blocks get a Run button.</p>' +
+            '<p class="hint" id="body-hint">Markdown works. Put code between two lines of <code>~~~python</code> and <code>~~~</code> (or <code>```</code>) to highlight it. Python and JavaScript blocks get a Run button. <kbd>Tab</kbd> indents; press <kbd>Esc</kbd> then <kbd>Tab</kbd> to move on.</p>' +
             '<p class="error-text" id="body-error"></p>' +
           '</div>' +
         '</section>' +
@@ -173,7 +175,7 @@
 
         // 4. Challenge setup
         '<section class="card form-card" id="challenge-card" aria-labelledby="challenge-setup-title" hidden>' +
-          '<h2 class="form-card-title" id="challenge-setup-title">' + icon('target') + ' Challenge setup</h2>' +
+          '<h2 class="form-card-title" id="challenge-setup-title">' + icon('cat-challenge') + ' Challenge setup</h2>' +
           '<p class="form-card-sub">People solve your challenge in Python or JavaScript right on the page. Describe the task in the body above, then define the function and its tests here.</p>' +
           '<div class="field"><span class="label" id="diff-label">Difficulty</span>' +
             '<div class="seg diff-options" role="group" aria-labelledby="diff-label">' +
@@ -338,6 +340,10 @@
       const text = sel || placeholder;
       insertText(ta, left + text + right, start + left.length, start + left.length + text.length);
     };
+    if (kind === 'indent' || kind === 'outdent') {
+      F.editor.markdownIndent(ta, kind === 'outdent');
+      return;
+    }
     if (kind === 'bold') wrap('**', '**', 'bold text');
     else if (kind === 'italic') wrap('_', '_', 'italic text');
     else if (kind === 'code') {
@@ -840,7 +846,7 @@
     const cats = taxonomy.category(cat);
     aside.innerHTML =
       '<section class="card card-pad tips" aria-labelledby="tips-title">' +
-        '<h2 class="card-title" id="tips-title">' + icon('bulb') + (cats ? 'Tips for a great ' + esc(cats.label.toLowerCase()) + ' post' : 'Writing a great post') + '</h2>' +
+        '<h2 class="card-title" id="tips-title">' + icon('cat-idea') + (cats ? 'Tips for a great ' + esc(cats.label.toLowerCase()) + ' post' : 'Writing a great post') + '</h2>' +
         '<ol>' + tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol>' +
       '</section>' +
       '<section class="card card-pad tips" aria-labelledby="md-title">' +
@@ -907,7 +913,7 @@
       if (md0) { format(md0.dataset.md); return; }
       const view = t.closest('[data-view]');
       if (view) { setView(view.dataset.view); return; }
-      const lang = t.closest('[data-lang]');
+      const lang = t.closest('#lang-options [data-lang]');
       if (lang) { toggleLang(lang.dataset.lang); return; }
       const rmTag = t.closest('[data-remove-tag]');
       if (rmTag) {
@@ -943,6 +949,9 @@
       if (vl) { switchVerifyLang(vl.dataset.verifyLang); return; }
       if (t.closest('#verify-run')) runVerify();
     });
+
+    // Tab indents and Enter continues lists, like a code editor.
+    F.editor.markdownKeys(f.body());
 
     // Keyboard shortcuts in the body editor.
     f.body().addEventListener('keydown', (e) => {
@@ -1034,8 +1043,30 @@
     aside.hidden = false;
     renderForm();
     bind();
+    // "Ask about this code" in the sandbox hands over a post to start from.
+    let prefill = null;
+    try {
+      prefill = JSON.parse(sessionStorage.getItem('findit.prefill') || 'null');
+      sessionStorage.removeItem('findit.prefill');
+    } catch (e) { prefill = null; }
+
     if (mode === 'edit') {
       fill(fromPost(editing));
+    } else if (prefill && prefill.body) {
+      const draft = store.get('postDraft', null);
+      const base = draft && !isEmpty(Object.assign({ challenge: { fn: '', tests: [] }, languages: [], tags: [], title: '', body: '' }, draft)) ? draft : null;
+      fill(Object.assign({}, base || { category: prefill.category || 'help' }, {
+        body: base && base.body ? base.body.replace(/\s+$/, '') + '\n\n' + prefill.body : prefill.body,
+        languages: Array.from(new Set(((base && base.languages) || []).concat(prefill.languages || []))),
+      }));
+      const box = $('#draft-notice');
+      box.hidden = false;
+      box.innerHTML = icon('info') + '<span>' + (base ? 'Your sandbox code was added to the end of the draft you started.' : 'Your sandbox code is in the post below.') +
+        ' Add a title and say what you expected to happen and what happened instead.</span>';
+      dirty = true;
+      saveDraftNow();
+      f.title().focus();
+      return;
     } else {
       const draft = store.get('postDraft', null);
       if (draft && !isEmpty(Object.assign({ challenge: { fn: '', tests: [] }, languages: [], tags: [], title: '', body: '' }, draft))) {

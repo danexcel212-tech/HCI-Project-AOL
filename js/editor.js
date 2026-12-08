@@ -13,6 +13,185 @@
   const INDENT = { python: '    ', javascript: '  ' };
   const OPENERS = { python: /:\s*(#.*)?$/, javascript: /[{[(]\s*$/ };
 
+  /* ---------------------------------------------------------------------
+   * Text helpers shared by the code editor and the Markdown text boxes.
+   * ------------------------------------------------------------------- */
+
+  /** Insert text at the selection, keeping the browser's native undo history when possible. */
+  function insertText(ta, text) {
+    ta.focus();
+    let ok = false;
+    try {
+      ok = text || ta.selectionStart === ta.selectionEnd
+        ? document.execCommand('insertText', false, text)
+        : document.execCommand('delete', false);
+    } catch (e) { ok = false; }
+    if (!ok) {
+      ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  function lineStartOf(value, pos) {
+    return value.lastIndexOf('\n', pos - 1) + 1;
+  }
+
+  /** Tab / Shift+Tab: indent or outdent the current line, or every line in the selection. */
+  /** Tab / Shift+Tab. With no selection, Tab types an indent at the caret unless
+      wholeLine is set (a Markdown list item moves as a whole, to nest it). */
+  function indentLines(ta, unit, outdent, wholeLine) {
+    const value = ta.value;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const multi = value.slice(start, end).includes('\n');
+
+    if (!multi && !outdent && !wholeLine) {
+      insertText(ta, unit);
+      return;
+    }
+    const from = lineStartOf(value, start);
+    let to = end;
+    if (to > from && value[to - 1] === '\n') to -= 1;
+    if (!multi) {
+      const eol = value.indexOf('\n', from);
+      to = eol === -1 ? value.length : eol;
+    }
+    const block = value.slice(from, to);
+    const changed = block.split('\n').map((line) => {
+      if (!outdent) return unit + line;
+      if (line.startsWith(unit)) return line.slice(unit.length);
+      if (line.startsWith('\t')) return line.slice(1);
+      return line.replace(/^ {1,4}/, '');
+    }).join('\n');
+    if (changed === block) return;
+    ta.setSelectionRange(from, to);
+    insertText(ta, changed);
+    if (multi) ta.setSelectionRange(from, from + changed.length);
+    else {
+      const pos = Math.max(from, start + changed.length - block.length);
+      ta.setSelectionRange(pos, pos);
+    }
+  }
+
+  /** Language of the fenced code block the cursor is in ('' if unnamed), or null outside code. */
+  function fenceAt(value, pos) {
+    let open = null;
+    value.slice(0, lineStartOf(value, pos)).split('\n').forEach((line) => {
+      const m = line.match(/^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/);
+      if (!m) return;
+      if (!open) open = { marker: m[1][0], lang: m[2].toLowerCase() };
+      else if (m[1][0] === open.marker && !m[2]) open = null;
+    });
+    return open ? open.lang : null;
+  }
+
+  function codeLang(alias) {
+    const id = F.taxonomy.languageFromAlias(alias || '');
+    return id === 'python' || id === 'javascript' ? id : '';
+  }
+
+  /** Enter in Markdown: continue lists and keep code indentation. Returns true if it handled the key. */
+  function markdownNewline(ta) {
+    const value = ta.value;
+    const start = ta.selectionStart;
+    if (start !== ta.selectionEnd) return false;
+    const from = lineStartOf(value, start);
+    const before = value.slice(from, start);
+    const eol = value.indexOf('\n', start);
+    const after = value.slice(start, eol === -1 ? value.length : eol);
+
+    const fence = fenceAt(value, start);
+    if (fence !== null) {
+      const lang = codeLang(fence);
+      let indent = (before.match(/^[ \t]*/) || [''])[0];
+      if (lang && OPENERS[lang].test(before)) indent += INDENT[lang];
+      if (!indent) return false;
+      insertText(ta, '\n' + indent);
+      return true;
+    }
+
+    const item = before.match(/^(\s*)([-*+]|\d{1,9}[.)])(\s+)(\[[ xX]\]\s+)?/);
+    if (item) {
+      if (!before.slice(item[0].length).trim() && !after.trim()) {
+        // Enter on an empty item ends the list.
+        ta.setSelectionRange(from, start);
+        insertText(ta, '');
+        return true;
+      }
+      let marker = item[2];
+      if (/^\d/.test(marker)) marker = (parseInt(marker, 10) + 1) + marker.slice(-1);
+      insertText(ta, '\n' + item[1] + marker + item[3] + (item[4] ? '[ ] ' : ''));
+      return true;
+    }
+
+    const quote = before.match(/^(\s*>\s?)/);
+    if (quote) {
+      if (!before.slice(quote[0].length).trim() && !after.trim()) {
+        ta.setSelectionRange(from, start);
+        insertText(ta, '');
+        return true;
+      }
+      insertText(ta, '\n' + quote[1]);
+      return true;
+    }
+    return false;
+  }
+
+  /** Indent in Markdown: two spaces for lists, the language's own indent inside code blocks. */
+  const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])(?:\s|$)/;
+
+  function markdownIndent(ta, outdent) {
+    const value = ta.value;
+    const fence = fenceAt(value, ta.selectionStart);
+    if (fence !== null) {
+      indentLines(ta, INDENT[codeLang(fence)] || '    ', outdent);
+      return;
+    }
+    const from = lineStartOf(value, ta.selectionStart);
+    const eol = value.indexOf('\n', from);
+    const line = value.slice(from, eol === -1 ? value.length : eol);
+    indentLines(ta, '  ', outdent, LIST_ITEM.test(line));
+  }
+
+  /**
+   * Markdown text boxes (post body, comments): Tab / Shift+Tab indent and outdent,
+   * Enter continues lists and keeps indentation in code blocks.
+   * Esc then Tab still moves focus on, so keyboard users are never trapped.
+   */
+  function markdownKeys(ta) {
+    if (ta.dataset.mdKeys) return;
+    ta.dataset.mdKeys = '1';
+    // Screen readers hear how to get out, since Tab no longer moves focus here.
+    let hint = document.getElementById('md-keys-hint');
+    if (!hint) {
+      hint = document.createElement('p');
+      hint.id = 'md-keys-hint';
+      hint.className = 'sr-only';
+      hint.textContent = 'Tab indents. To leave this box with the keyboard, press Escape, then Tab.';
+      (ta.closest('main') || document.querySelector('main') || document.body).appendChild(hint);
+    }
+    const ids = (ta.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    if (!ids.includes(hint.id)) ta.setAttribute('aria-describedby', ids.concat(hint.id).join(' '));
+    let escaped = false;
+    ta.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        escaped = true;
+        return;
+      }
+      if (e.key === 'Tab' && !escaped && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        markdownIndent(ta, e.shiftKey);
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
+        if (markdownNewline(ta)) e.preventDefault();
+        return;
+      }
+      if (e.key !== 'Tab' && e.key !== 'Shift') escaped = false;
+    });
+    ta.addEventListener('blur', () => { escaped = false; });
+  }
+
   function create(host, opts) {
     const options = Object.assign({ value: '', language: 'python', label: 'Code editor', minLines: 6, maxLines: 22 }, opts);
     let language = options.language;
@@ -72,55 +251,13 @@
       lines.style.transform = 'translateY(' + -ta.scrollTop + 'px)';
     }
 
-    /** Insert text keeping the browser's native undo history when possible. */
-    function insert(text) {
-      ta.focus();
-      let ok = false;
-      try { ok = document.execCommand('insertText', false, text); } catch (e) { ok = false; }
-      if (!ok) {
-        ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    }
-
-    function lineStart(pos) {
-      return ta.value.lastIndexOf('\n', pos - 1) + 1;
-    }
-
-    function indentSelection(outdent) {
-      const unit = INDENT[language] || '    ';
-      const value = ta.value;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const multi = value.slice(start, end).includes('\n');
-
-      if (!multi && !outdent) {
-        insert(unit);
-        return;
-      }
-      const from = lineStart(start);
-      let to = end;
-      if (to > from && value[to - 1] === '\n') to -= 1;
-      const block = value.slice(from, to);
-      const changed = block.split('\n').map((line) => {
-        if (!outdent) return unit + line;
-        if (line.startsWith(unit)) return line.slice(unit.length);
-        if (line.startsWith('\t')) return line.slice(1);
-        return line.replace(/^ {1,4}/, '');
-      }).join('\n');
-      ta.setSelectionRange(from, to);
-      insert(changed);
-      if (multi) ta.setSelectionRange(from, from + changed.length);
-      else {
-        const delta = changed.length - block.length;
-        ta.setSelectionRange(Math.max(from, start + delta), Math.max(from, start + delta));
-      }
-    }
+    const insert = (text) => insertText(ta, text);
+    const indentSelection = (outdent) => indentLines(ta, INDENT[language] || '    ', outdent);
 
     function newline() {
       const value = ta.value;
       const start = ta.selectionStart;
-      const from = lineStart(start);
+      const from = lineStartOf(value, start);
       const before = value.slice(from, start);
       let indent = (before.match(/^[ \t]*/) || [''])[0];
       const opener = OPENERS[language];
@@ -188,5 +325,5 @@
     };
   }
 
-  F.editor = { create };
+  F.editor = { create, markdownKeys, markdownIndent, insertText, indentLines };
 })();
