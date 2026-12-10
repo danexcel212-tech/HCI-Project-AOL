@@ -16,6 +16,9 @@ const PAGES = [
   ['sandbox', 'sandbox.html'],
   ['post-new', 'post.html?id=stack-array'],
   ['notfound', 'post.html?id=nope'],
+  ['help', 'help.html'],
+  ['settings', 'settings.html'],
+  ['admin', 'admin.html'],
 ];
 
 const STATES = {
@@ -55,6 +58,50 @@ const STATES = {
     await page.fill('.composer textarea', 'Try **this**:\n\n```js\nconsole.log(Math.round((0.1 + 0.2) * 100) / 100);\n```');
     await page.click('[data-composer-act="preview"]');
   },
+  // Moderation. axe_user (from loggedIn) is the first account in this browser, so it's the admin.
+  async moreMenu(page) {
+    await page.goto(B + 'post.html?id=float-precision');
+    await page.click('#comment-c-fp-1 [data-more]');
+    await page.waitForSelector('#popup-menu');
+  },
+  async reportDialog(page) {
+    await page.click('#popup-menu [role="menuitem"]:has-text("Report")');
+    await page.waitForSelector('.report-dialog[open]');
+    await page.click('.report-dialog [type="submit"]'); // no reason chosen: shows the error
+  },
+  async adminReports(page) {
+    await page.evaluate(() => {
+      Findit.db.report({ kind: 'p', id: 'float-precision', reason: 'spam' });
+      Findit.db.report({ kind: 'c', id: 'c-fp-2', reason: 'other', details: 'Copied from another site without credit.' });
+      Findit.db.sendMessage({ topic: 'appeal', body: 'Please look at my removed post again, I think it was fine.' });
+      Findit.db.removeContent('c', 'c-fp-3', { reason: 'offtopic', note: 'Keep answers on the question.' });
+      Findit.db.setAnnouncement({ text: 'Challenge week starts on Monday. Good luck, everyone.', tone: 'success' });
+      Findit.db.setBlocked('nadia.k', true);
+    });
+    await page.goto(B + 'admin.html');
+    await page.waitForSelector('.report-card');
+  },
+  async modDialog(page) { await page.click('.report-card [data-act="moderate"]'); await page.waitForSelector('.mod-dialog[open]'); },
+  async removeDialog(page) {
+    await page.keyboard.press('Escape');
+    await page.click('.report-card [data-act="remove"]');
+    await page.waitForSelector('.remove-dialog[open]');
+  },
+  async adminReviewed(page) { await page.goto(B + 'admin.html?view=closed'); await page.waitForSelector('#admin-panel'); },
+  async adminMembers(page) { await page.goto(B + 'admin.html?tab=members'); await page.waitForSelector('.member-table'); },
+  async adminMessages(page) { await page.goto(B + 'admin.html?tab=messages'); await page.click('[data-act="reply"]').catch(() => {}); await page.waitForSelector('.message-card'); },
+  async adminInsights(page) { await page.goto(B + 'admin.html?tab=insights'); await page.waitForSelector('.col-chart'); await page.focus('.col-chart'); await page.click('.chart-table summary'); },
+  async adminLog(page) { await page.goto(B + 'admin.html?tab=log'); await page.waitForSelector('.log-item'); },
+  async adminSite(page) { await page.goto(B + 'admin.html?tab=site'); await page.waitForSelector('#announce-form'); },
+  async helpContact(page) { await page.goto(B + 'help.html'); await page.click('#contact-form [type="submit"]'); await page.fill('#faq-filter', 'report'); await page.waitForTimeout(300); },
+  async settingsPage(page) { await page.goto(B + 'settings.html'); await page.waitForSelector('#blocked'); },
+  async blockedProfile(page) { await page.goto(B + 'user.html?u=nadia.k'); await page.waitForSelector('.blocked-notice'); },
+  async blockedPost(page) { await page.goto(B + 'post.html?id=challenge-rle'); await page.waitForSelector('[data-gate]'); },
+  async removedPost(page) {
+    await page.evaluate(() => Findit.db.removeContent('p', 'lab-queue', { reason: 'spam' }));
+    await page.goto(B + 'post.html?id=lab-queue');
+    await page.waitForSelector('[data-restore-post]');
+  },
 };
 const PHONE_STATES = {
   async drawer(page) { await page.goto(B + 'index.html'); await page.click('.nav-toggle'); await page.waitForTimeout(400); },
@@ -66,6 +113,11 @@ const PHONE_STATES = {
     await page.waitForSelector('#notif-panel:not([hidden])');
   },
   async phoneSearch(page) { await page.goto(B + 'index.html'); await page.click('.search-toggle'); await page.waitForTimeout(300); },
+  // axe_phone (from phoneNotif) is this browser's first account, so it's the admin.
+  async phoneInsights(page) { await page.goto(B + 'admin.html?tab=insights'); await page.waitForSelector('.col-chart'); },
+  async phoneMembers(page) { await page.goto(B + 'admin.html?tab=members'); await page.waitForSelector('.member-table'); },
+  async phoneMoreMenu(page) { await page.goto(B + 'post.html?id=float-precision'); await page.click('#comment-c-fp-1 [data-more]'); await page.waitForSelector('#popup-menu'); },
+  async phoneProfile(page) { await page.goto(B + 'user.html?u=prof_satria'); await page.waitForSelector('.award-grid'); },
 };
 
 async function audit(page, label) {

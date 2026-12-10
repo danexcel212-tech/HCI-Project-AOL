@@ -11,7 +11,11 @@ description: Add or change Findit's built-in content in js/data.js — posts, co
 
 ```js
 // users: sorted by rep, descending
-{ username: 'sekar.ui', role: 'student' | 'educator' | 'developer', rep: 655, joinedDaysAgo: 210, bio: '…', solved: ['challenge-islands'] }
+{ username: 'sekar.ui', role: 'student' | 'educator' | 'developer', rep: 655, joinedDaysAgo: 210, bio: '…', solved: ['challenge-islands'],
+  staff: 'admin' | 'moderator' /* optional: shows a staff badge; an admin can change it locally */ }
+
+// awards: tracks with five thresholds each (bronze → diamond), shown on profiles and in the guidelines
+{ id: 'helper', label: 'Helper', icon: 'check-circle', unit: ['best answer', 'best answers'], steps: [1, 3, 10, 25, 50], desc: '…' }
 
 // posts: ageMin = minutes ago (use the H = 60 and D = 24 * H constants)
 { id: 'kebab-id', author, category: 'help' | 'challenge' | 'idea' | 'project' | 'discussion' | 'resource',

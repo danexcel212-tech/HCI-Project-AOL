@@ -19,6 +19,8 @@
   let commentSort = store.get('commentSort', 'best');
   const revealed = new Set(); // solution comments the visitor chose to reveal
   const collapsed = new Set(); // threads the visitor collapsed
+  const shownBlocked = new Set(); // comments by blocked members the visitor chose to see
+  let showBlockedPost = false; // the post itself is by someone the visitor blocked
 
   md.enhance($('#main'));
 
@@ -27,6 +29,11 @@
     return;
   }
   renderSkeleton();
+
+  /** The post's author is blocked and the visitor hasn't asked to see it anyway. */
+  function gated() {
+    return !showBlockedPost && db.isBlocked(post.author);
+  }
 
   /* ======================================================================
    * Helpers
@@ -42,6 +49,7 @@
     let selector = null;
     if (active && container.contains(active)) {
       if (active.id) selector = '#' + CSS.escape(active.id);
+      else if (active.dataset.more) selector = '[data-more="' + active.dataset.more + '"][data-id="' + CSS.escape(active.dataset.id) + '"]';
       else if (active.dataset.act) selector = '[data-act="' + active.dataset.act + '"]' + (active.dataset.id ? '[data-id="' + CSS.escape(active.dataset.id) + '"]' : '');
       else if (active.classList.contains('vote-btn')) {
         const v = active.closest('.vote');
@@ -64,10 +72,35 @@
    * ==================================================================== */
 
   function renderNotFound() {
-    document.title = 'Post not found · Findit';
+    const removed = db.removal('p', postId);
+    const crumb = '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">' + icon('arrow-left') + 'All posts</a></nav>';
     aside.hidden = true;
-    root.innerHTML =
-      '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">' + icon('arrow-left') + 'All posts</a></nav>' +
+    if (removed) {
+      // Removed by a moderator: say so, and let staff put it back.
+      const reason = taxonomy.reason(removed.reason);
+      const staff = db.isStaff();
+      document.title = 'Post removed · Findit';
+      root.innerHTML = crumb + '<h1 class="sr-only">Post removed</h1>' +
+        ui.emptyState({
+          iconName: 'shield',
+          title: 'This post was removed by a moderator',
+          text: 'It broke the community guidelines' + (reason ? ' (' + esc(reason.label.toLowerCase()) + ')' : '') + '. ' +
+            (staff ? 'Only you and other moderators can bring it back.' : 'If it’s yours and you think this is a mistake, <a href="help.html#contact">contact us</a>.'),
+          actions: (staff ? '<button type="button" class="btn btn-primary" data-restore-post>' + icon('reset') + 'Restore post</button><a class="btn btn-secondary" href="admin.html?tab=reports&amp;view=closed">Open the admin panel</a>' : '') +
+            '<a class="btn ' + (staff ? 'btn-ghost' : 'btn-primary') + '" href="index.html">Go to the home page</a>',
+        });
+      const btn = $('[data-restore-post]', root);
+      if (btn) btn.addEventListener('click', () => {
+        const res = db.restoreContent('p', postId);
+        if (res.ok) {
+          ui.flash('Post restored.', 'success');
+          location.reload();
+        } else ui.toast(res.error, { type: 'error' });
+      });
+      return;
+    }
+    document.title = 'Post not found · Findit';
+    root.innerHTML = crumb +
       '<h1 class="sr-only">Post not found</h1>' +
       ui.emptyState({
         iconName: 'search',
@@ -102,28 +135,53 @@
     });
   }
 
+  /** What the article's markup depends on besides the post: blocked, pinned, the author's staff role. */
+  let shownArticleKey = '';
+  function articleKey() {
+    return [gated(), db.site().pinned === postId, db.staffRole(post.author) || ''].join('|');
+  }
+
   function renderArticle() {
     post = db.post(postId);
+    shownArticleKey = articleKey();
     const cat = taxonomy.category(post.category);
     const author = db.user(post.author);
+    const crumb = '<nav class="breadcrumb" aria-label="Breadcrumb">' +
+        '<a href="index.html">' + icon('arrow-left') + 'All posts</a><span aria-hidden="true">/</span>' +
+        '<a href="index.html?cat=' + cat.id + '">' + esc(cat.label) + '</a>' +
+      '</nav>';
+
+    const isGated = gated();
+    $$('#challenge, #comments').forEach((el) => { el.hidden = isGated; });
+    aside.hidden = isGated;
+    if (isGated) {
+      document.title = 'Post from a blocked member · Findit';
+      $('#article-slot').innerHTML = crumb + '<h1 class="sr-only">Post from a blocked member</h1>' +
+        ui.emptyState({
+          iconName: 'ban',
+          title: 'This post is from @' + post.author + ', who you blocked',
+          text: 'You don’t see posts and comments from members you blocked. You can still read this one if you want to.',
+          actions: '<button type="button" class="btn btn-secondary" data-gate="show">' + icon('eye') + 'Show the post</button>' +
+            '<button type="button" class="btn btn-ghost" data-gate="unblock">Unblock @' + esc(post.author) + '</button>',
+        });
+      return;
+    }
     document.title = post.title + ' · Findit';
 
     const pills = [ui.catPill(post.category)]
       .concat(post.challenge ? [ui.diffPill(post.challenge.difficulty)] : [])
+      .concat(db.site().pinned === post.id ? ['<span class="pill pill-pin">' + icon('pin') + 'Pinned</span>'] : [])
       .concat((post.languages || []).map((l) => ui.langPill(l)))
       .concat((post.tags || []).map((t) => ui.tagPill(t)))
       .join('');
 
     $('#article-slot').innerHTML =
-      '<nav class="breadcrumb" aria-label="Breadcrumb">' +
-        '<a href="index.html">' + icon('arrow-left') + 'All posts</a><span aria-hidden="true">/</span>' +
-        '<a href="index.html?cat=' + cat.id + '">' + esc(cat.label) + '</a>' +
-      '</nav>' +
+      crumb +
       '<article class="card post-full" aria-labelledby="post-title">' +
         '<header class="post-full-head">' +
           '<div class="post-meta">' +
             '<a class="author-link" href="user.html?u=' + encodeURIComponent(post.author) + '">' + ui.avatar(post.author) + esc(post.author) + '</a>' +
-            ui.roleBadge(author && author.role) +
+            ui.roleBadge(author && author.role) + ui.staffBadge(post.author) +
             '<span class="dot-sep">' + ui.timeHtml(post.createdAt) + '</span>' +
             (post.editedAt ? '<span class="dot-sep edited" title="' + esc(util.fullDate(post.editedAt)) + '">edited</span>' : '') +
           '</div>' +
@@ -138,6 +196,7 @@
           '<button type="button" class="btn btn-ghost btn-sm" id="share-btn" aria-label="Copy link to this post">' + icon('link') + '<span class="btn-label">Copy link</span></button>' +
           '<span class="spacer"></span>' +
           '<span id="owner-tools" class="code-actions"></span>' +
+          '<span id="more-tools"></span>' +
         '</div>' +
       '</article>';
     updateArticleState();
@@ -146,6 +205,7 @@
   /** The parts of the article that depend on who is logged in. */
   function updateArticleState() {
     post = db.post(postId);
+    if (!$('#save-btn')) return; // gated: the article isn't shown
     ui.syncVoteControls('p', post.id);
     const saved = db.isSaved(post.id);
     const save = $('#save-btn');
@@ -160,11 +220,39 @@
       ? '<a class="btn btn-ghost btn-sm" href="submit.html?edit=' + encodeURIComponent(post.id) + '">' + icon('edit') + 'Edit</a>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-act="delete-post">' + icon('trash') + 'Delete</button>'
       : '';
+    keepFocus($('#more-tools'), () => {
+      $('#more-tools').innerHTML = F.mod.moreButton('p', post.id, post.author, 'More actions for this post');
+    });
   }
+
+  /* Staff removing the post they're reading: the page becomes the "removed" notice. */
+  const afterPostRemoved = () => {
+    ui.flash('Post removed. You can restore it from this page or the admin panel.', 'success');
+    location.reload();
+  };
 
   root.addEventListener('click', async (e) => {
     const t = e.target;
     if (!(t instanceof Element)) return;
+
+    const more = t.closest('[data-more]');
+    if (more) {
+      F.mod.openMoreMenu(more, { refresh, afterRemove: more.dataset.more === 'p' ? afterPostRemoved : refresh });
+      return;
+    }
+
+    const gate = t.closest('[data-gate]');
+    if (gate) {
+      if (gate.dataset.gate === 'show') {
+        showBlockedPost = true;
+        refresh();
+        const h = $('#post-title');
+        if (h) { h.tabIndex = -1; h.focus(); }
+      } else {
+        F.mod.toggleBlock(post.author);
+      }
+      return;
+    }
 
     if (t.closest('#save-btn')) {
       ui.requireAuth('save', () => {
@@ -383,6 +471,10 @@
         out.insertAdjacentHTML('beforeend', '<p class="notice">' + icon('info') + '<span>Your own tests pass with this code. (Solving your own challenge doesn’t earn reputation.)</span></p>');
         return;
       }
+      if (user && user.restriction) {
+        out.insertAdjacentHTML('beforeend', '<p class="notice warning">' + icon('lock') + '<span>All tests pass, but your account is suspended, so this solve isn’t saved.</span></p>');
+        return;
+      }
       if (!user) {
         out.insertAdjacentHTML('beforeend',
           '<div class="notice success">' + icon('check-circle') + '<span>Nice work! Log in to save your progress and earn +' + points + ' reputation. ' +
@@ -498,9 +590,15 @@
     const isCollapsed = collapsed.has(c.id);
     const hidden = c.isSolution && post.challenge && !c.deleted && !ctx.solved && !mine && !revealed.has(c.id);
     const replyCount = countReplies(c.id, t);
+    const blocked = !c.deleted && !mine && ctx.blocked.has(c.author) && !shownBlocked.has(c.id);
+    const helpful = !c.deleted && post.challenge && db.isHelpful(c.id);
 
-    let body = c.deleted ? '<p>This comment was deleted.</p>' : md.render(c.body, { headingOffset: 3 });
-    if (hidden) {
+    let body = c.removed ? '<p>This comment was removed by a moderator.</p>'
+      : c.deleted ? '<p>This comment was deleted.</p>' : md.render(c.body, { headingOffset: 3 });
+    if (blocked) {
+      body = '<p class="blocked-note">' + icon('ban') + '<span>You blocked @' + esc(c.author) + ', so this comment is hidden.</span> ' +
+        '<button type="button" class="link-btn" data-act="show-blocked" data-id="' + esc(c.id) + '">Show it</button></p>';
+    } else if (hidden) {
       body = '<div class="spoiler is-hidden"><div class="spoiler-content" aria-hidden="true" inert>' + body + '</div>' +
         '<div class="spoiler-cover">' + icon('lock') + '<span>This comment contains a solution. Solve the challenge to see it, or</span>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-act="reveal" data-id="' + esc(c.id) + '">Show solution anyway</button></div></div>';
@@ -508,14 +606,16 @@
 
     const head = '<div class="comment-head">' +
       (c.deleted
-        ? '<span class="muted">[deleted]</span>'
+        ? '<span class="muted">' + (c.removed ? '[removed]' : '[deleted]') + '</span>'
         : '<a class="author-link" href="user.html?u=' + encodeURIComponent(c.author) + '">' + esc(c.author) + '</a>' +
           (c.author === post.author ? '<span class="role-badge op-badge" title="Original poster">OP</span>' : '') +
-          ui.roleBadge(author && author.role)) +
+          ui.roleBadge(author && author.role) + ui.staffBadge(c.author)) +
       '<a class="muted" href="#comment-' + esc(c.id) + '" title="Link to this comment">' + ui.timeHtml(c.createdAt) + '</a>' +
       (c.editedAt && !c.deleted ? '<span class="muted edited" title="' + esc(util.fullDate(c.editedAt)) + '">edited</span>' : '') +
-      (accepted ? '<span class="accepted-label">' + icon('check-circle') + 'Accepted answer</span>' : '') +
-      (c.isSolution && post.challenge && !c.deleted ? '<span class="pill pill-success">' + icon('cat-challenge') + 'Solution</span>' : '') +
+      (accepted && !blocked ? '<span class="accepted-label"' + (post.acceptedBy ? ' title="Marked by @' + esc(post.acceptedBy) + ', a moderator"' : '') + '>' + icon('check-circle') +
+        (post.acceptedBy ? 'Best answer' + '<span class="accepted-by"> · picked by a moderator</span>' : 'Accepted answer') + '</span>' : '') +
+      (helpful && !blocked ? '<span class="pill pill-success" title="Marked by a moderator">' + icon('award') + 'Helpful solution</span>' : '') +
+      (c.isSolution && post.challenge && !c.deleted && !blocked ? '<span class="pill pill-success">' + icon('cat-challenge') + 'Solution</span>' : '') +
       (isCollapsed ? '<span class="collapsed-note">' + util.plural(replyCount, 'reply', 'replies') + ' hidden</span>' : '') +
       (replyCount
         ? '<button type="button" class="btn btn-ghost btn-sm collapse-btn" data-act="collapse" data-id="' + esc(c.id) + '" aria-expanded="' + !isCollapsed + '" aria-label="' +
@@ -524,7 +624,7 @@
       '</div>';
 
     let tools = '';
-    if (!c.deleted) {
+    if (!c.deleted && !blocked) {
       const canAccept = depth === 0 && ctx.user && post.category === 'help' && !post.isSeed && ctx.user.username === post.author && c.author !== post.author;
       tools = '<div class="comment-tools">' +
         ui.voteHtml('c', c.id, c.score, c.author, { horizontal: true, label: 'comment' }) +
@@ -536,6 +636,7 @@
           ? '<button type="button" class="btn btn-ghost btn-sm" data-act="edit" data-id="' + esc(c.id) + '" aria-label="Edit comment">' + icon('edit') + '<span class="btn-label">Edit</span></button>' +
             '<button type="button" class="btn btn-ghost btn-sm" data-act="delete" data-id="' + esc(c.id) + '" aria-label="Delete comment">' + icon('trash') + '<span class="btn-label">Delete</span></button>'
           : '') +
+        F.mod.moreButton('c', c.id, c.author, 'More actions for the comment by ' + c.author) +
         '</div>';
     }
 
@@ -572,7 +673,7 @@
     const visible = t.all.filter((c) => !c.deleted).length;
     $('#comments-title').textContent = visible ? util.plural(visible, 'comment') : 'Comments';
     const list = $('#comment-list');
-    const ctx = { user: me(), solved: db.hasSolved(postId) };
+    const ctx = { user: me(), solved: db.hasSolved(postId), blocked: new Set(db.blocked()) };
     const snaps = snapshotComposers();
     keepFocus(list, () => {
       const top = sortTop((t.children.get('') || []).slice());
@@ -772,6 +873,11 @@
       db.setAccepted(postId, accepted ? null : id);
       renderComments();
       ui.toast(accepted ? 'Answer unaccepted' : 'Answer accepted. Thanks for closing the loop!', { type: accepted ? 'info' : 'success' });
+    } else if (act === 'show-blocked') {
+      shownBlocked.add(id);
+      renderComments();
+      const el = document.getElementById('comment-' + id);
+      if (el) el.focus();
     } else if (act === 'reveal') {
       revealed.add(id);
       renderComments();
@@ -852,11 +958,17 @@
       location.reload();
       return;
     }
-    updateArticleState();
+    // Rebuilding the article resets its code playgrounds, so only do it when it shows something new.
+    if (articleKey() !== shownArticleKey) renderArticle();
+    else updateArticleState();
     renderComments();
     if (challenge) challenge.updateSolved();
     renderAside();
   };
   events.on('auth', refresh);
   events.on('external-change', refresh);
+  // Moderation (removals, best answers, sanctions), blocks and pinning change what's shown.
+  events.on('moderation', refresh);
+  events.on('blocks', refresh);
+  events.on('site', refresh);
 })();

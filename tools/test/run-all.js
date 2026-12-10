@@ -20,6 +20,7 @@ const SUITES = [
   ['post', 'flow-post.js', 'comments, saving, code runs, challenges (needs internet for Python)'],
   ['submit', 'flow-submit.js', 'creating and editing posts, challenges, profile, XSS'],
   ['features', 'flow-features.js', 'notifications, accounts, profile media, editor, sandbox'],
+  ['moderation', 'flow-moderation.js', 'reports, admin panel, sanctions, blocking, privacy, contact, awards'],
   ['refs', 'refs.js', 'reference solutions pass every challenge in both languages'],
   ['file', 'file-proto.js', 'the site works opened straight from disk (file://)'],
   ['a11y', 'a11y.js', 'axe accessibility audit, both themes, desktop + phone'],
@@ -64,7 +65,7 @@ for (const [name, file, what] of pick) {
 }
 
 console.log('\n━━ Summary');
-for (const [name, ok, time] of results) console.log((ok ? '  ok  ' : '  XX  ') + name.padEnd(10) + time);
+for (const [name, ok, time] of results) console.log((ok ? '  ok  ' : '  XX  ') + name.padEnd(12) + time);
 const failed = results.filter((r) => !r[1]).length;
 console.log(failed ? '\n' + failed + ' suite(s) failed' : '\nEverything passed');
 process.exitCode = failed ? 1 : 0;

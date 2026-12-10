@@ -121,6 +121,50 @@
     return '<span class="role-badge ' + esc(roleId) + '">' + ic + esc(role.label) + '</span>';
   }
 
+  /** "Admin" / "Mod" next to a name, for members of staff. */
+  function staffBadge(username, { long = false } = {}) {
+    const role = db.staffRole(username);
+    if (!role) return '';
+    const label = role === 'admin' ? 'Admin' : long ? 'Moderator' : 'Mod';
+    return '<span class="role-badge staff ' + role + '"' + (long ? '' : ' title="' + (role === 'admin' ? 'Findit admin' : 'Findit moderator') + '"') + '>' +
+      icon('shield') + label + '</span>';
+  }
+
+  /** "Suspended until …" or "Banned", for anyone with a running sanction. */
+  function statusPill(user) {
+    const r = user && user.restriction;
+    if (!r) return '';
+    if (r.type === 'ban') return '<span class="pill pill-danger">' + icon('ban') + 'Banned</span>';
+    return '<span class="pill pill-warning" title="' + esc(util.fullDate(r.until)) + '">' + icon('clock') + 'Suspended until ' +
+      esc(new Date(r.until).toLocaleDateString('en', { month: 'short', day: 'numeric' })) + '</span>';
+  }
+
+  /** Copy text to the clipboard, keeping the keyboard focus (and selection) where it was. */
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      const active = document.activeElement;
+      const sel = active && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      (active && active.closest('dialog') || document.body).appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      ta.remove();
+      if (active && active.focus) {
+        active.focus({ preventScroll: true });
+        if (sel) try { active.setSelectionRange(sel[0], sel[1]); } catch (err) { /* not a text field */ }
+      }
+      return ok;
+    }
+  }
+
   function timeHtml(ts) {
     const d = new Date(ts);
     return '<time datetime="' + d.toISOString() + '" title="' + esc(util.fullDate(ts)) + '">' + esc(util.timeAgo(ts)) + '</time>';
@@ -281,7 +325,7 @@
       '<div class="post-card-body">' +
         '<div class="post-meta">' +
           '<a class="author-link" href="user.html?u=' + encodeURIComponent(post.author) + '">' + avatar(post.author) + esc(post.author) + '</a>' +
-          roleBadge(author && author.role) +
+          roleBadge(author && author.role) + staffBadge(post.author) +
           '<span class="dot-sep">' + timeHtml(post.createdAt) + '</span>' +
         '</div>' +
         '<h2 class="post-title"><a class="stretched" id="t-' + esc(post.id) + '" href="' + href + '">' + highlightText(post.title, terms) + '</a></h2>' +
@@ -401,17 +445,25 @@
     solve: 'Log in to save your progress and share your solution.',
     saved: 'Log in to see the posts you saved.',
     accept: 'Log in to manage your post.',
+    report: 'Log in to report posts and comments to the moderators.',
+    block: 'Log in to block members.',
     'add-account': 'Log in to another account or create a new one. You can switch between them from the account menu.',
   };
 
   let authDialog = null;
   let pendingAction = null;
 
-  /** Label + password input with a show/hide button. The caller wraps it in a .field. */
-  function pwField(id, label, autocomplete, extra) {
+  /**
+   * Label + password input with a show/hide button. The caller wraps it in a .field.
+   * New passwords can be copied while hidden (`copy`: also a Copy button), since you
+   * may want to paste one into the confirm box or a password manager.
+   */
+  function pwField(id, label, autocomplete, extra, { copy = false } = {}) {
+    const isNew = autocomplete === 'new-password';
     return '<label class="label" for="' + id + '">' + label + '</label>' +
-      '<div class="input-wrap">' +
-        '<input class="input" id="' + id + '" type="password" autocomplete="' + autocomplete + '" required' + (extra || '') + '>' +
+      '<div class="input-wrap' + (copy ? ' has-copy' : '') + '">' +
+        '<input class="input" id="' + id + '" type="password" autocomplete="' + autocomplete + '" required' + (isNew ? ' data-copyable' : '') + (extra || '') + '>' +
+        (copy ? '<button type="button" class="btn-icon sm input-action input-copy" data-copy-pw="' + id + '" aria-label="Copy password" title="Copy password">' + icon('copy') + '</button>' : '') +
         '<button type="button" class="btn-icon sm input-action" data-toggle-pw="' + id + '" aria-label="Show password" aria-pressed="false">' + icon('eye') + '</button>' +
       '</div>';
   }
@@ -458,7 +510,7 @@
             '<input class="input" id="su-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-describedby="su-email-error">' +
             '<p class="error-text" id="su-email-error"></p></div>' +
           '<fieldset class="field"><legend class="label">I am a…</legend><div class="role-options">' + roles + '</div></fieldset>' +
-          '<div class="field">' + pwField('su-pw', 'Password', 'new-password', ' aria-describedby="su-rules"') + rulesList('su-rules') + '</div>' +
+          '<div class="field">' + pwField('su-pw', 'Password', 'new-password', ' aria-describedby="su-rules"', { copy: true }) + rulesList('su-rules') + '</div>' +
           '<div class="field">' + pwField('su-pw2', 'Confirm password', 'new-password', ' aria-describedby="su-match"') + '<p id="su-match" class="hint" aria-live="polite"></p></div>' +
           '<p class="error-text" id="signup-error" role="alert"></p>' +
           '<button class="btn btn-primary btn-lg btn-block" type="submit">Create account</button>' +
@@ -470,15 +522,17 @@
         '<form class="auth-form" data-view="forgot" novalidate hidden>' +
           '<p class="notice">' + icon('info') + '<span>Findit has no email server in this demo, so confirm your email <em>and</em> username to choose a new password.</span></p>' +
           '<div class="field" style="margin-top:16px"><label class="label" for="fp-email">Email</label>' +
-            '<input class="input" id="fp-email" type="email" autocomplete="email" autocapitalize="off" required></div>' +
+            '<input class="input" id="fp-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-describedby="fp-email-error">' +
+            '<p class="error-text" id="fp-email-error"></p></div>' +
           '<div class="field"><label class="label" for="fp-username">Username</label>' +
             '<input class="input" id="fp-username" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>' +
-          '<div class="field">' + pwField('fp-pw', 'New password', 'new-password', ' aria-describedby="fp-rules"') + rulesList('fp-rules') + '</div>' +
+          '<div class="field">' + pwField('fp-pw', 'New password', 'new-password', ' aria-describedby="fp-rules"', { copy: true }) + rulesList('fp-rules') + '</div>' +
           '<div class="field">' + pwField('fp-pw2', 'Confirm new password', 'new-password', ' aria-describedby="fp-match"') + '<p id="fp-match" class="hint" aria-live="polite"></p></div>' +
           '<p class="error-text" id="forgot-error" role="alert"></p>' +
           '<button class="btn btn-primary btn-lg btn-block" type="submit">Reset password and log in</button>' +
           '<p class="auth-switch"><button type="button" class="link-btn" data-auth-view="login">' + icon('arrow-left') + ' Back to log in</button></p>' +
         '</form>' +
+        '<p class="sr-only" role="status" id="auth-live"></p>' +
       '</div>',
       'auth-dialog'
     );
@@ -501,6 +555,50 @@
       b.setAttribute('aria-pressed', show);
       b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
       b.innerHTML = icon(show ? 'eye-off' : 'eye');
+    });
+
+    // Copying a new password. Browsers refuse to copy from a hidden password field,
+    // so Ctrl/⌘ + C (and X) copy the selection here, and the Copy button copies it all.
+    const live = $('#auth-live', d);
+    const copied = (msg) => {
+      live.textContent = '';
+      setTimeout(() => { live.textContent = msg; }, 30);
+    };
+    d.addEventListener('keydown', (e) => {
+      const input = e.target;
+      if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-copyable') || input.type !== 'password') return;
+      const key = (e.key || '').toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'c' && key !== 'x')) return;
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      if (start === end) return;
+      e.preventDefault();
+      const text = input.value.slice(start, end);
+      copyText(text).then((ok) => {
+        if (!ok) return;
+        if (key === 'x') {
+          input.setRangeText('', start, end, 'start');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        copied(key === 'x' ? 'Password cut to the clipboard' : 'Password copied');
+      });
+    });
+    d.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-copy-pw]');
+      if (!b) return;
+      const input = $('#' + b.dataset.copyPw, d);
+      if (!input.value) {
+        copied('Type a password first, then copy it.');
+        input.focus();
+        return;
+      }
+      const ok = await copyText(input.value);
+      copied(ok ? 'Password copied' : 'Couldn’t copy the password. Show it with the eye button and copy it from there.');
+      if (!ok) return;
+      b.innerHTML = icon('check');
+      b.classList.add('is-done');
+      clearTimeout(b._timer);
+      b._timer = setTimeout(() => { b.innerHTML = icon('copy'); b.classList.remove('is-done'); }, 1600);
     });
 
     const setError = (input, errorEl, msg) => {
@@ -652,9 +750,16 @@
 
     // ---- Forgot password wiring
     const fp = $('form[data-view="forgot"]', d);
+    const fpEmail = $('#fp-email', fp);
+    const fpEmailErr = $('#fp-email-error', fp);
     const fpPw = $('#fp-pw', fp);
     const fpPw2 = $('#fp-pw2', fp);
     const fpMatch = $('#fp-match', fp);
+    // Same email check as signing up: red border and a hint once you leave the field.
+    fpEmail.addEventListener('blur', () => { if (fpEmail.value) setError(fpEmail, fpEmailErr, auth.emailError(fpEmail.value)); });
+    fpEmail.addEventListener('input', () => {
+      if (fpEmail.getAttribute('aria-invalid') === 'true') setError(fpEmail, fpEmailErr, auth.emailError(fpEmail.value));
+    });
     fpPw.addEventListener('input', () => { updateRules(fpPw, 'fp-rules'); updateMatch(fpPw, fpPw2, fpMatch); });
     fpPw.addEventListener('blur', () => { fpPw.dataset.touched = '1'; updateRules(fpPw, 'fp-rules'); });
     fpPw2.addEventListener('input', () => updateMatch(fpPw, fpPw2, fpMatch));
@@ -663,13 +768,20 @@
       e.preventDefault();
       const err = $('#forgot-error', fp);
       err.textContent = '';
-      const email = $('#fp-email', fp);
+      const email = fpEmail;
       const user = $('#fp-username', fp);
       fpPw.dataset.touched = '1';
       updateRules(fpPw, 'fp-rules');
-      if (!email.value.trim() || !user.value.trim()) {
-        err.innerHTML = icon('alert-circle') + '<span>Enter both your email and your username.</span>';
-        (email.value.trim() ? user : email).focus();
+      const emailErr = auth.emailError(email.value);
+      setError(email, fpEmailErr, emailErr);
+      user.setAttribute('aria-invalid', user.value.trim() ? 'false' : 'true');
+      if (emailErr) {
+        email.focus();
+        return;
+      }
+      if (!user.value.trim()) {
+        err.innerHTML = icon('alert-circle') + '<span>Enter your username too.</span>';
+        user.focus();
         return;
       }
       if (!auth.passwordOk(fpPw.value)) { fpPw.focus(); return; }
@@ -795,13 +907,28 @@
     if (action) setTimeout(action, 0);
   }
 
-  /** Run `fn` now if logged in; otherwise ask the visitor to log in first, then run it. */
+  /* What a suspended member can't do, as in "so you can't vote right now". */
+  const PARTICIPATION = { vote: 'vote', comment: 'comment', post: 'post', solve: 'save solutions' };
+
+  function suspendedText(r, verb) {
+    return 'Your account is suspended until ' + util.fullDate(r.until) + ', so you can’t ' + verb + ' right now. You can still read posts.';
+  }
+
+  /**
+   * Run `fn` now if logged in; otherwise ask the visitor to log in first, then run it.
+   * Suspended members are stopped (with a message) from voting, commenting and posting.
+   */
   function requireAuth(reason, fn) {
-    if (auth.current()) {
+    const me = auth.current();
+    if (me) {
+      if (PARTICIPATION[reason] && me.restriction) {
+        toast(suspendedText(me.restriction, PARTICIPATION[reason]), { type: 'error', duration: 7000 });
+        return false;
+      }
       fn();
       return true;
     }
-    openAuth('login', { reason, onSuccess: fn });
+    openAuth('login', { reason, onSuccess: () => requireAuth(reason, fn) });
     return false;
   }
 
@@ -876,12 +1003,29 @@
     if (f && f.message) toast(f.message, { type: f.type || 'info' });
   }
 
+  /** Open reports plus unread contact messages: what's waiting for the staff. */
+  function staffQueue() {
+    return db.isStaff() ? db.openReportCount() + db.unreadMessageCount() : 0;
+  }
+
   function renderUserArea() {
     const user = auth.current();
+    const banned = auth.takeBanNotice();
+    if (banned) {
+      toast('@' + banned + ' was banned by a moderator, so it was logged out' + (user ? '. You’re now using @' + user.username + '.' : '.'), { type: 'error', duration: 8000 });
+    }
     document.documentElement.dataset.auth = user ? 'in' : 'out';
     const btn = $('.user-menu-btn');
     const menu = $('#user-menu');
     $$('[data-nav="profile"]').forEach((li) => { li.hidden = !user; });
+    const staff = !!user && db.isStaff();
+    const queue = staff ? staffQueue() : 0;
+    $$('[data-nav="admin"]').forEach((li) => {
+      li.hidden = !staff;
+      const count = $('.nav-count', li);
+      if (count) count.innerHTML = queue ? queue + '<span class="sr-only"> waiting for review</span>' : '';
+    });
+    renderBanners();
     if (!user || !btn) return;
     // The name comes from hidden text rather than aria-label, so it can't disagree with what's visible.
     btn.innerHTML = avatar(user.username) + icon('chevron-down') + '<span class="sr-only">Account menu for @' + esc(user.username) + '</span>';
@@ -895,12 +1039,18 @@
         (unread ? '<span class="menu-badge">' + (unread > 9 ? '9+' : unread) + '<span class="sr-only"> unread notifications</span></span>' : '') +
         '</button>';
     }).join('');
+    const staffLabel = user.staff ? taxonomy.staffRoles[user.staff].label : '';
     menu.innerHTML =
       '<div class="menu-head">' + avatar(user.username) + '<div><strong>@' + esc(user.username) + '</strong><span>' +
-        util.compact(db.reputation(user.username)) + ' reputation · ' + esc(taxonomy.role(user.role).label) + '</span></div></div>' +
+        util.compact(db.reputation(user.username)) + ' reputation · ' + esc(staffLabel || taxonomy.role(user.role).label) + '</span></div></div>' +
       '<a class="menu-item" role="menuitem" href="user.html?u=' + encodeURIComponent(user.username) + '">' + icon('nav-profile') + 'Your profile</a>' +
       '<a class="menu-item" role="menuitem" href="index.html?saved=1">' + icon('nav-saved') + 'Saved posts</a>' +
       '<a class="menu-item" role="menuitem" href="sandbox.html">' + icon('nav-sandbox') + 'Code sandbox</a>' +
+      '<a class="menu-item" role="menuitem" href="settings.html">' + icon('settings') + 'Settings</a>' +
+      (staff
+        ? '<a class="menu-item" role="menuitem" href="admin.html">' + icon('nav-admin') + 'Admin panel' +
+          (queue ? '<span class="menu-badge">' + (queue > 9 ? '9+' : queue) + '<span class="sr-only"> waiting for review</span></span>' : '') + '</a>'
+        : '') +
       '<div class="menu-sep" role="separator"></div>' +
       (others.length ? '<div role="group" aria-label="Other accounts on this device"><div class="menu-label" aria-hidden="true">Other accounts</div>' + switcher + '</div>' : '') +
       '<button type="button" class="menu-item" role="menuitem" data-action="add-account">' + icon('user-plus') + 'Add another account</button>' +
@@ -915,33 +1065,82 @@
    * Notifications: a bell in the header with an unread count and a panel.
    * ==================================================================== */
 
+  /* Notifications about something on a post, which vanish if the post does. */
+  const POST_NOTIFS = ['comment', 'reply', 'solution', 'accepted', 'solved', 'helpful'];
+  const MOD_NOTIFS = ['removed', 'sanction', 'lifted', 'role', 'report-update', 'message-reply'];
+
+  function reasonText(id) {
+    const r = taxonomy.reason(id);
+    return r ? ' (' + esc(r.label.toLowerCase()) + ')' : '';
+  }
+
   function notifText(n, post) {
     const who = '<strong>@' + esc(n.actor || '') + '</strong>';
-    const title = '<strong>' + esc(post ? post.title : 'a post') + '</strong>';
+    const title = '<strong>' + esc(post ? post.title : n.title || 'a post') + '</strong>';
+    const what = n.kind === 'c' ? 'comment' : 'post';
     switch (n.type) {
       case 'comment': return who + ' commented on your post ' + title;
       case 'reply': return who + ' replied to your comment on ' + title;
       case 'solution': return who + ' shared a solution to your challenge ' + title;
-      case 'accepted': return who + ' accepted your answer on ' + title;
+      case 'accepted': return n.byStaff
+        ? who + ', a moderator, marked your answer on ' + title + ' as the best answer'
+        : who + ' accepted your answer on ' + title;
+      case 'helpful': return who + ', a moderator, marked your solution to ' + title + ' as a helpful solution';
       case 'solved': return who + ' solved your challenge ' + title;
-      default: return 'Welcome to Findit! Read the community guidelines to see how things work, or try a coding challenge.';
+      case 'removed': return 'A moderator removed your ' + what + (n.kind === 'c' ? ' on ' : ' ') + title + reasonText(n.reason) +
+        '. If you think this is a mistake, contact us.';
+      case 'sanction':
+        if (n.sanction === 'warning') return 'A moderator sent you a <strong>warning</strong>' + reasonText(n.reason) + '. Please read the community guidelines.';
+        if (n.sanction === 'penalty') return 'A moderator took away <strong>' + esc(n.points) + ' reputation</strong>' + reasonText(n.reason) + '.';
+        if (n.sanction === 'suspension') return 'Your account is <strong>suspended until ' + esc(util.fullDate(n.until)) + '</strong>' + reasonText(n.reason) + '. You can read posts, but you can’t post, comment or vote until then.';
+        return 'Your account was <strong>banned</strong>' + reasonText(n.reason) + '.';
+      case 'lifted':
+        if (n.sanction === 'penalty') return 'A moderator gave back the <strong>' + esc(n.points) + ' reputation</strong> they took away.';
+        return 'A moderator lifted your ' + (n.sanction === 'ban' ? 'ban' : 'suspension') + '. Welcome back!';
+      case 'role':
+        if (n.role === 'admin') return n.first
+          ? 'Findit now has moderators and admins. As the oldest account in this browser, <strong>you’re its admin</strong>.'
+          : 'You’re now an <strong>admin</strong> of Findit. The admin panel is in your account menu.';
+        if (n.role === 'moderator') return 'You’re now a <strong>moderator</strong>. Reports and moderation tools are in the admin panel.';
+        return 'You’re no longer a moderator or admin of Findit. Thanks for your help!';
+      case 'report-update': return n.outcome === 'dismissed'
+        ? 'A moderator reviewed the ' + what + ' you reported on ' + title + ' and found it doesn’t break the rules.'
+        : 'Thanks for your report. A moderator reviewed the ' + what + ' you reported on ' + title + ' and took action.';
+      case 'message-reply': return 'The Findit team replied to your message.';
+      default: return n.admin
+        ? 'Welcome to Findit! You’re the first account in this browser, so you’re also its <strong>admin</strong>: the admin panel has reports, members and insights.'
+        : 'Welcome to Findit! Read the community guidelines to see how things work, or try a coding challenge.';
     }
   }
 
-  function notifHref(n) {
-    if (n.type === 'welcome') return 'guidelines.html';
-    return 'post.html?id=' + encodeURIComponent(n.postId) + (n.commentId ? '#comment-' + encodeURIComponent(n.commentId) : '');
+  function notifHref(n, post) {
+    if (post === undefined) post = n.postId ? db.post(n.postId) : null;
+    const postLink = post
+      ? 'post.html?id=' + encodeURIComponent(n.postId) + (n.commentId ? '#comment-' + encodeURIComponent(n.commentId) : '')
+      : '';
+    switch (n.type) {
+      case 'welcome': return n.admin ? 'admin.html' : 'guidelines.html';
+      case 'role': return n.role === 'member' ? 'guidelines.html#moderation' : 'admin.html';
+      case 'removed': return 'help.html#contact';
+      case 'sanction': case 'lifted': return 'guidelines.html#moderation';
+      case 'report-update': return postLink || 'guidelines.html#moderation';
+      case 'message-reply': return 'help.html#your-messages';
+      default: return postLink;
+    }
   }
 
   function notifItems() {
     const comments = new Map(db.allComments().map((c) => [c.id, c]));
     return db.notifications().map((n) => {
       const post = n.postId ? db.post(n.postId) : null;
-      if (n.type !== 'welcome' && !post) return ''; // the post was deleted
+      if (POST_NOTIFS.includes(n.type) && !post) return ''; // the post was deleted
       const c = n.commentId ? comments.get(n.commentId) : null;
-      const excerpt = c && !c.deleted && n.type !== 'solution' && n.type !== 'accepted' ? util.excerpt(c.body, 110) : '';
-      return '<li><a class="notif-item' + (n.read ? '' : ' is-unread') + '" href="' + notifHref(n) + '" data-notif="' + esc(n.id) + '">' +
-        (n.actor ? avatar(n.actor) : '<span class="avatar notif-brand" aria-hidden="true">' + icon('nav-bell') + '</span>') +
+      let excerpt = c && !c.deleted && POST_NOTIFS.includes(n.type) && !['solution', 'accepted', 'helpful'].includes(n.type) ? util.excerpt(c.body, 110) : '';
+      if (n.type === 'message-reply') excerpt = n.excerpt || '';
+      if ((n.type === 'removed' || n.type === 'sanction') && n.note) excerpt = '“' + n.note + '”';
+      const brand = MOD_NOTIFS.includes(n.type) ? 'shield' : 'nav-bell';
+      return '<li><a class="notif-item' + (n.read ? '' : ' is-unread') + '" href="' + notifHref(n, post) + '" data-notif="' + esc(n.id) + '">' +
+        (n.actor ? avatar(n.actor) : '<span class="avatar notif-brand" aria-hidden="true">' + icon(brand) + '</span>') +
         '<span class="notif-body">' + (n.read ? '' : '<span class="sr-only">New: </span>') +
           '<span class="notif-text">' + notifText(n, post) + '</span>' +
           (excerpt ? '<span class="notif-excerpt">' + esc(excerpt) + '</span>' : '') +
@@ -1218,6 +1417,142 @@
   }
 
   /* ======================================================================
+   * Banners at the top of every page: the admins' announcement, and a note
+   * for a suspended member about what they can't do and until when.
+   * ==================================================================== */
+
+  function renderBanners() {
+    const main = $('#main');
+    if (!main) return;
+    let box = $('#site-banners');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'site-banners';
+      box.className = 'site-banners';
+      main.prepend(box);
+    }
+    const me = auth.current();
+    const r = me && me.restriction;
+    let html = '';
+    if (r && r.type === 'suspension') {
+      const reason = taxonomy.reason(r.reason);
+      html += '<div class="notice warning account-notice">' + icon('lock') + '<span><strong>Your account is suspended until ' + esc(util.fullDate(r.until)) + '.</strong> ' +
+        'You can read posts, but you can’t post, comment or vote until then' + (reason ? ' (' + esc(reason.label.toLowerCase()) + ')' : '') + '. ' +
+        '<a href="help.html#contact">Contact us</a> if you think this is a mistake.</span></div>';
+    }
+    const a = db.site().announcement;
+    if (a && store.get('dismissedAnnouncement', '') !== a.id) {
+      const ic = a.tone === 'warning' ? 'alert-circle' : a.tone === 'success' ? 'check-circle' : 'info';
+      html += '<section class="announcement tone-' + esc(a.tone) + '" aria-label="Announcement from the Findit team">' + icon(ic) +
+        '<p><strong>Announcement</strong> ' + esc(a.text) + '</p>' +
+        '<button type="button" class="btn-icon sm" data-dismiss-announcement="' + esc(a.id) + '" aria-label="Dismiss announcement">' + icon('x') + '</button></section>';
+    }
+    box.innerHTML = html;
+    box.hidden = !html;
+  }
+
+  function setupBanners() {
+    document.addEventListener('click', (e) => {
+      const b = e.target instanceof Element && e.target.closest('[data-dismiss-announcement]');
+      if (!b) return;
+      store.set('dismissedAnnouncement', b.dataset.dismissAnnouncement);
+      renderBanners();
+      const main = $('#main');
+      if (main) main.focus({ preventScroll: true });
+    });
+    events.on('site', renderBanners);
+  }
+
+  /* ======================================================================
+   * Awards: a toast when the logged-in member reaches a new tier.
+   * ==================================================================== */
+
+  const checkAwards = util.debounce(() => {
+    const gained = db.checkAwards();
+    if (!gained.length) return;
+    const name = (a) => a.label + ' (' + a.tierInfo.label + ')';
+    toast(gained.length === 1
+      ? 'New award: ' + name(gained[0]) + '. You’ll find it on your profile.'
+      : 'You earned ' + gained.length + ' new awards: ' + gained.map(name).join(', ') + '. See them on your profile.',
+    { type: 'success', duration: 6000 });
+  }, 400);
+
+  /* ======================================================================
+   * Popup menus: the "⋯" (More actions) menus on posts and comments.
+   * items: [{ label, icon, onSelect, danger }] and { separator: true }.
+   * The button sits in a positioned wrapper (.more-wrap); the menu opens under it.
+   * ==================================================================== */
+
+  let popup = null;
+
+  function closePopup(refocus) {
+    if (!popup) return;
+    const { menu, button } = popup;
+    popup = null;
+    menu.remove();
+    button.setAttribute('aria-expanded', 'false');
+    if (refocus && document.contains(button)) button.focus();
+  }
+
+  function openPopup(button, items) {
+    const again = popup && popup.button === button;
+    closePopup();
+    if (again) return; // a second click closes it
+    const wrap = button.parentElement;
+    const menu = document.createElement('div');
+    menu.className = 'menu popup-menu';
+    menu.id = 'popup-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', button.getAttribute('aria-label') || 'Actions');
+    menu.innerHTML = items.map((it, i) => (it.separator
+      ? '<div class="menu-sep" role="separator"></div>'
+      : '<button type="button" class="menu-item' + (it.danger ? ' is-danger' : '') + '" role="menuitem" data-i="' + i + '">' + icon(it.icon) + '<span>' + esc(it.label) + '</span></button>')).join('');
+    wrap.appendChild(menu);
+    button.setAttribute('aria-expanded', 'true');
+    button.setAttribute('aria-controls', 'popup-menu');
+    popup = { menu, button, items };
+
+    // Keep it on screen: shift it sideways, and open upwards when there's no room below.
+    const vw = document.documentElement.clientWidth;
+    const wr = wrap.getBoundingClientRect();
+    let r = menu.getBoundingClientRect();
+    if (r.left < 8 || r.right > vw - 8) {
+      const left = Math.max(8, Math.min(vw - 8 - r.width, wr.right - r.width));
+      menu.style.right = 'auto';
+      menu.style.left = (left - wr.left) + 'px';
+    }
+    r = menu.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8 && wr.top > r.height + 16) {
+      menu.style.top = 'auto';
+      menu.style.bottom = 'calc(100% + 6px)';
+    }
+
+    const list = () => $$('.menu-item', menu);
+    list()[0].focus();
+    menu.addEventListener('keydown', (e) => {
+      const all = list();
+      const i = all.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePopup(true); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); all[(i + 1) % all.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); all[(i - 1 + all.length) % all.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); all[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); all[all.length - 1].focus(); }
+      else if (e.key === 'Tab') closePopup();
+    });
+    menu.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-i]');
+      if (!b) return;
+      const item = items[+b.dataset.i];
+      closePopup(true);
+      item.onSelect();
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (popup && !popup.menu.contains(e.target) && !popup.button.contains(e.target)) closePopup();
+  });
+
+  /* ======================================================================
    * Segmented controls: one highlight ("thumb") slides to the pressed option.
    * Works for every .seg on the page, including ones rendered later, because it
    * follows aria-pressed / aria-selected instead of needing extra calls.
@@ -1288,12 +1623,18 @@
     setupDrawer();
     setupUserMenu();
     setupNotifications();
+    setupBanners();
     renderUserArea();
     if (page !== 'home') renderCategoryNav(null, null);
-    if (page === 'guidelines' || page === 'sandbox') setCurrentNav(page);
+    if (page === 'guidelines' || page === 'sandbox' || page === 'help' || page === 'admin') setCurrentNav(page);
     showFlash();
 
     events.on('auth', renderUserArea);
+    // The staff's queue (reports, messages) and sanctions change the menu, the sidebar and the banners.
+    events.on('moderation', renderUserArea);
+    events.on('messages', renderUserArea);
+    ['auth', 'votes', 'comments', 'posts', 'solves', 'moderation', 'external-change'].forEach((name) => events.on(name, checkAwards));
+    setTimeout(checkAwards, 600);
     let warned = false;
     events.on('storage-error', () => {
       if (warned) return;
@@ -1308,9 +1649,9 @@
   const modKey = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
 
   F.ui = {
-    modKey, $, $$, icon, avatar, avatarWith, avatarHue, imageUrl, processImage, roleBadge, timeHtml, feedUrl, catPill, langPill, tagPill, diffPill, highlightText,
-    voteHtml, syncVoteControls, postCard, emptyState, toast, flash, confirm, makeDialog,
-    openAuth, requireAuth, renderCategoryNav, setCurrentNav, renderUserArea,
+    modKey, $, $$, icon, avatar, avatarWith, avatarHue, imageUrl, processImage, roleBadge, staffBadge, statusPill, timeHtml, feedUrl, catPill, langPill, tagPill, diffPill, highlightText,
+    voteHtml, syncVoteControls, postCard, emptyState, toast, flash, confirm, makeDialog, copyText, openPopup, closePopup,
+    openAuth, requireAuth, renderCategoryNav, setCurrentNav, renderUserArea, reducedMotion,
   };
 
   // Every page has <body data-page="…">; set up the shared header and sidebar.

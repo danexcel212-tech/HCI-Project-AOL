@@ -125,14 +125,21 @@
   }
 
   function compute() {
+    const blocked = new Set(db.blocked());
     const all = db.posts();
     const saved = state.saved ? new Set(db.savedIds()) : null;
     const terms = search.terms(state.q);
     const relevance = new Map();
+    let hiddenBlocked = 0;
 
     // Posts matching the search (and the saved view); the facets are counted from these.
+    // Posts by members the visitor blocked are left out (and counted, so the feed can say so).
     const base = all.filter((p) => {
       if (saved && !saved.has(p.id)) return false;
+      if (blocked.has(p.author)) {
+        if (search.score(p, terms)) hiddenBlocked++;
+        return false;
+      }
       const s = search.score(p, terms);
       if (!s) return false;
       relevance.set(p.id, s);
@@ -165,7 +172,11 @@
     } else {
       results.sort(byNew);
     }
-    return { all, results, terms, catCounts, langCounts, sort };
+    // A pinned post leads the unfiltered feed instead of taking its usual place.
+    const pinnedId = db.site().pinned;
+    const pinned = !isFiltered(state) && pinnedId ? results.find((p) => p.id === pinnedId) || null : null;
+    const listed = pinned ? results.filter((p) => p !== pinned) : results;
+    return { all, results: listed, pinned, terms, catCounts, langCounts, sort, hiddenBlocked, total: results.length };
   }
 
   /* ---------------------------------------------------------------- rendering */
@@ -176,7 +187,7 @@
     document.documentElement.dataset.hero = store.get('heroHidden', false) || isFiltered(state) ? 'off' : 'on';
     renderHead();
     renderToolbar();
-    renderSummary(results);
+    renderSummary(last.total);
     renderList(results);
     updateCategoryNav(last.catCounts);
     $$('.lang-filter').forEach((c) => updateLangChips(c, last.langCounts));
@@ -237,8 +248,8 @@
       '<button type="button" class="chip-remove" data-remove="' + esc(removeKey) + '" aria-label="' + esc(removeLabel) + '">' + icon('x') + '</button></span>';
   }
 
-  function renderSummary(results) {
-    const n = results.length;
+  function renderSummary(total) {
+    const n = total;
     const noun = state.q ? (n === 1 ? 'result' : 'results') : (n === 1 ? 'post' : 'posts');
     let html = '<span><strong>' + n + '</strong> ' + noun + '</span>';
     const chips = [];
@@ -256,6 +267,9 @@
       html += '<span class="sr-only">Active filters:</span>' + chips.join('');
       if (chips.length > 1) html += '<button type="button" class="link-btn" data-clear-all>Clear all</button>';
     }
+    if (last.hiddenBlocked) {
+      html += '<span class="muted blocked-count">' + icon('ban') + util.plural(last.hiddenBlocked, 'post') + ' hidden from members you blocked · <a href="settings.html#blocked">Manage</a></span>';
+    }
     els.summary.innerHTML = html;
 
     // Screen readers hear the new count after each change.
@@ -265,6 +279,12 @@
   }
 
   function renderList(results) {
+    const pinned = last.pinned ? '<div class="pinned-post"><p class="pinned-label">' + icon('pin') + 'Pinned by the moderators</p>' + ui.postCard(last.pinned) + '</div>' : '';
+    if (!results.length && pinned) {
+      els.list.innerHTML = pinned;
+      els.more.hidden = true;
+      return;
+    }
     if (!results.length) {
       els.list.innerHTML = emptyHtml();
       els.more.hidden = true;
@@ -275,7 +295,7 @@
     const re = /"([^"]+)"|(\S+)/g;
     let m;
     while ((m = re.exec(state.q))) terms.push(m[1] || m[2]);
-    els.list.innerHTML = results.slice(0, limit).map((p) => ui.postCard(p, { terms })).join('');
+    els.list.innerHTML = pinned + results.slice(0, limit).map((p) => ui.postCard(p, { terms })).join('');
     const rest = results.length - limit;
     els.more.hidden = rest <= 0;
     if (rest > 0) els.more.textContent = 'Show ' + Math.min(rest, PAGE_SIZE) + ' more (' + rest + ' remaining)';
@@ -402,9 +422,10 @@
 
     const activity = $('#activity');
     if (activity) {
-      const byId = new Map(posts.map((p) => [p.id, p]));
-      const items = posts.map((p) => ({ at: p.createdAt, user: p.author, post: p, verb: p.challenge ? 'posted a challenge' : 'posted' }))
-        .concat(db.allComments().filter((c) => !c.deleted && byId.has(c.postId)).map((c) => {
+      const blocked = new Set(db.blocked());
+      const byId = new Map(posts.filter((p) => !blocked.has(p.author)).map((p) => [p.id, p]));
+      const items = Array.from(byId.values()).map((p) => ({ at: p.createdAt, user: p.author, post: p, verb: p.challenge ? 'posted a challenge' : 'posted' }))
+        .concat(db.allComments().filter((c) => !c.deleted && byId.has(c.postId) && !blocked.has(c.author)).map((c) => {
           const p = byId.get(c.postId);
           return { at: c.createdAt, user: c.author, post: p, comment: c, verb: c.parentId ? 'replied in' : p.category === 'help' ? 'answered' : 'commented on' };
         }))
@@ -457,7 +478,7 @@
       if (a.dataset.filterTag === state.tag) a.setAttribute('aria-current', 'true');
       else a.removeAttribute('aria-current');
     });
-    const n = last.results.length;
+    const n = last.total;
     $('#sheet-done', sheet).textContent = 'Show ' + n + ' ' + (n === 1 ? 'post' : 'posts');
     $('[data-clear-all]', sheet).disabled = !filterCount(state);
   }
@@ -635,6 +656,9 @@
   const refresh = () => { render(); renderAside(); };
   events.on('auth', refresh);
   events.on('external-change', refresh);
+  events.on('blocks', refresh);
+  events.on('site', refresh);
+  events.on('moderation', refresh);
 
   /* ---------------------------------------------------------------- start */
 

@@ -74,12 +74,25 @@
     { id: 'developer', label: 'Developer' },
   ];
 
+  // Award tracks: five thresholds each, for the bronze, silver, gold, platinum and
+  // diamond tiers. js/core.js measures progress; the guidelines page lists them.
+  const awards = [
+    { id: 'reputation', label: 'Reputation', icon: 'trending', unit: ['reputation point', 'reputation points'], steps: [100, 500, 1000, 2500, 5000], desc: 'Earned through votes, accepted answers and solved challenges' },
+    { id: 'upvotes', label: 'Well liked', icon: 'arrow-up', unit: ['upvote', 'upvotes'], steps: [10, 50, 100, 250, 500], desc: 'Upvotes on your posts and comments' },
+    { id: 'helper', label: 'Helper', icon: 'check-circle', unit: ['best answer', 'best answers'], steps: [1, 3, 10, 25, 50], desc: 'Answers accepted, or marked as a helpful solution' },
+    { id: 'challenger', label: 'Challenger', icon: 'target', unit: ['challenge solved', 'challenges solved'], steps: [1, 3, 5, 10, 20], desc: 'Coding challenges you solved' },
+    { id: 'setter', label: 'Problem setter', icon: 'award', unit: ['challenge created', 'challenges created'], steps: [1, 3, 5, 10, 20], desc: 'Coding challenges you created' },
+    { id: 'writer', label: 'Writer', icon: 'edit', unit: ['post', 'posts'], steps: [1, 3, 10, 25, 50], desc: 'Posts you published' },
+    { id: 'commentator', label: 'Commentator', icon: 'messages', unit: ['comment', 'comments'], steps: [3, 10, 25, 50, 100], desc: 'Comments and answers you wrote' },
+    { id: 'veteran', label: 'Veteran', icon: 'calendar', unit: ['day', 'days'], steps: [7, 30, 90, 180, 365], stepLabels: ['1 week', '1 month', '3 months', '6 months', '1 year'], desc: 'Time since you joined' },
+  ];
+
   const users = [
-    { username: 'prof_satria', role: 'educator', rep: 8930, joinedDaysAgo: 712, bio: 'Lecturer, Algorithms & Data Structures. I post a new challenge most weeks.', solved: [] },
+    { username: 'prof_satria', role: 'educator', staff: 'admin', rep: 8930, joinedDaysAgo: 712, bio: 'Lecturer, Algorithms & Data Structures. I post a new challenge most weeks.', solved: [] },
     { username: 'byte_bard', role: 'developer', rep: 5020, joinedDaysAgo: 690, bio: 'Systems programmer. C, Rust, and too many side projects.', solved: ['challenge-lis', 'challenge-edit-distance'] },
     { username: 'raven', role: 'developer', rep: 3412, joinedDaysAgo: 655, bio: 'Backend engineer. Python, Go, Postgres.', solved: ['challenge-merge-intervals'] },
-    { username: 'nadia.k', role: 'educator', rep: 2650, joinedDaysAgo: 498, bio: 'Teaching assistant for Intro to Programming. Ask me about debugging.', solved: [] },
-    { username: 'dimas.dev', role: 'developer', rep: 2105, joinedDaysAgo: 604, bio: 'Front-end developer and alumnus. Happy to review your projects.', solved: ['challenge-balanced-brackets'] },
+    { username: 'nadia.k', role: 'educator', staff: 'moderator', rep: 2650, joinedDaysAgo: 498, bio: 'Teaching assistant for Intro to Programming. Ask me about debugging.', solved: [] },
+    { username: 'dimas.dev', role: 'developer', staff: 'moderator', rep: 2105, joinedDaysAgo: 604, bio: 'Front-end developer and alumnus. Happy to review your projects.', solved: ['challenge-balanced-brackets'] },
     { username: 'hendra_go', role: 'developer', rep: 1890, joinedDaysAgo: 530, bio: 'Infrastructure engineer. Go, Linux and the occasional shell one-liner.', solved: ['challenge-merge-intervals', 'challenge-islands'] },
     { username: 'kairu', role: 'student', rep: 1240, joinedDaysAgo: 401, bio: 'Second-year CS. Competitive programming, slowly.', solved: ['challenge-balanced-brackets', 'challenge-lis'] },
     { username: 'mizu_', role: 'student', rep: 774, joinedDaysAgo: 298, bio: 'Third-year. Systems and databases.', solved: ['challenge-rle'] },
@@ -1561,5 +1574,5 @@ int main() {
   ];
 
   window.Findit = window.Findit || {};
-  window.Findit.seed = { categories, languages, roles, users, posts, comments };
+  window.Findit.seed = { categories, languages, roles, awards, users, posts, comments };
 })();

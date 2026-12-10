@@ -9,7 +9,7 @@ if (!ROOT) throw new Error('repo path required');
 const seedSrc = fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8');
 const win = { Findit: {} };
 new Function('window', seedSrc)(win);
-const { categories } = win.Findit.seed;
+const { categories, awards } = win.Findit.seed;
 
 /*
  * Brand icons: two-tone SVG symbols (an outline plus a soft fill) drawn for Findit,
@@ -31,6 +31,12 @@ const BRAND_ICONS = {
   // Guidelines: a signpost.
   'nav-guidelines': ['<path d="M5 5h10.6l2.6 2.6-2.6 2.6H5zM19 13H8.4l-2.6 2.6 2.6 2.6H19z"/>',
     '<path d="M12 2.5V5M12 10.2V13M12 18.2v3.3M5 5h10.6l2.6 2.6-2.6 2.6H5zM19 13H8.4l-2.6 2.6 2.6 2.6H19z"/>'],
+  // Help & FAQ: a lifebuoy.
+  'nav-help': ['<circle cx="12" cy="12" r="8.5"/>',
+    '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M6 6l3.45 3.45M14.55 14.55 18 18M18 6l-3.45 3.45M9.45 14.55 6 18"/>'],
+  // Admin panel: a shield with a tick.
+  'nav-admin': ['<path d="M12 3 4.8 5.8v5.6c0 4.5 3 8.1 7.2 9.6 4.2-1.5 7.2-5.1 7.2-9.6V5.8z"/>',
+    '<path d="M12 3 4.8 5.8v5.6c0 4.5 3 8.1 7.2 9.6 4.2-1.5 7.2-5.1 7.2-9.6V5.8zM8.9 12.1l2.2 2.2 4.1-4.5"/>'],
   'nav-bell': ['<path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 2.2H4.4z"/>',
     '<path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 2.2H4.4zM9.8 21a2.3 2.3 0 0 0 4.4 0"/>'],
   // Help Needed: a question in a speech bubble (the logo's bubble shape).
@@ -68,11 +74,14 @@ const BOOT = `(function(){var d=document.documentElement;try{var g=function(k){r
 
 const SCRIPTS = {
   home: ['data', 'core', 'ui', 'home'],
-  post: ['vendor/marked.umd', 'data', 'core', 'markdown', 'editor', 'runner', 'ui', 'post'],
+  post: ['vendor/marked.umd', 'data', 'core', 'markdown', 'editor', 'runner', 'ui', 'moderation', 'post'],
   submit: ['vendor/marked.umd', 'data', 'core', 'markdown', 'editor', 'runner', 'ui', 'submit'],
-  user: ['data', 'core', 'ui', 'user'],
+  user: ['data', 'core', 'ui', 'moderation', 'user'],
   guidelines: ['data', 'core', 'ui'],
   sandbox: ['data', 'core', 'markdown', 'editor', 'runner', 'ui', 'sandbox'],
+  help: ['data', 'core', 'ui', 'help'],
+  settings: ['data', 'core', 'ui', 'moderation', 'settings'],
+  admin: ['data', 'core', 'ui', 'moderation', 'admin'],
 };
 
 function head({ page, title, description }) {
@@ -143,6 +152,8 @@ function sidebar() {
         <li data-nav="sandbox"><a class="nav-link" href="sandbox.html">${i('nav-sandbox')}<span class="label-text">Code sandbox</span></a></li>
         <li data-nav="profile" hidden><a class="nav-link" href="user.html">${i('nav-profile')}<span class="label-text">Your profile</span></a></li>
         <li data-nav="guidelines"><a class="nav-link" href="guidelines.html">${i('nav-guidelines')}<span class="label-text">Guidelines</span></a></li>
+        <li data-nav="help"><a class="nav-link" href="help.html">${i('nav-help')}<span class="label-text">Help &amp; FAQ</span></a></li>
+        <li data-nav="admin" hidden><a class="nav-link" href="admin.html">${i('nav-admin')}<span class="label-text">Admin panel</span><span class="nav-count"></span></a></li>
       </ul>
       <h2 class="nav-heading" id="cat-heading">Categories</h2>
       <ul class="nav-list" id="category-nav" aria-labelledby="cat-heading">
@@ -150,7 +161,7 @@ function sidebar() {
       </ul>
       <div class="sidebar-foot">
         <div class="theme-row"><span>Theme</span><button type="button" class="btn btn-ghost btn-sm theme-toggle">${i('sun')}<span class="btn-label">Light theme</span></button></div>
-        <p><a href="guidelines.html">Guidelines</a> · <a href="guidelines.html#privacy">Privacy</a> · <a href="guidelines.html#terms">Terms</a></p>
+        <p><a href="help.html">Help &amp; FAQ</a> · <a href="help.html#contact">Contact us</a> · <a href="guidelines.html#privacy">Privacy</a> · <a href="guidelines.html#terms">Terms</a></p>
         <p>Findit, an HCI project at BINUS University.</p>
       </div>
     </div>
@@ -301,6 +312,12 @@ page({
 
 /* ---------------------------------------------------------------- guidelines */
 
+// The award tracks and their thresholds, from js/data.js.
+const AWARD_ROWS = awards.map((a) => {
+  const steps = (a.stepLabels || a.steps.map((n) => n.toLocaleString('en'))).join(' · ');
+  return `<tr><td><strong>${a.label}</strong><br><span class="muted">${a.desc}</span></td><td>${steps}</td></tr>`;
+}).join('\n          ');
+
 const catRows = categories.map((c) =>
   `<div class="cat-row"><span class="cat-icon" data-cat="${c.id}">${i(c.icon)}</span><strong>${c.label}</strong><span>${c.desc}</span></div>`
 ).join('\n          ');
@@ -340,19 +357,40 @@ page({
           ${catRows}
       </div>
 
-      <h2 id="reputation">Votes, reputation and badges</h2>
+      <h2 id="reputation">Votes, reputation and awards</h2>
       <p>Upvote posts and answers that are clear, correct and helpful; downvote ones that are wrong or off-topic. You can't vote on your own posts. Reputation shows how much the community has valued your help:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Event</th><th>Reputation</th></tr></thead>
         <tbody>
           <tr><td>Your post is upvoted</td><td>+5</td></tr>
           <tr><td>Your comment or answer is upvoted</td><td>+10</td></tr>
-          <tr><td>Your answer is accepted</td><td>+15</td></tr>
+          <tr><td>Your answer is accepted, or a moderator marks it as the best answer or a helpful solution</td><td>+15</td></tr>
           <tr><td>You solve a challenge (easy / medium / hard)</td><td>+5 / +10 / +20</td></tr>
           <tr><td>Your post or comment is downvoted</td><td>−2</td></tr>
+          <tr><td>A moderator takes reputation away for breaking the rules</td><td>−10 to −100</td></tr>
         </tbody>
       </table></div>
-      <p>Everyone starts with 1 reputation, and it never drops below 1. Badges such as <em>Helper</em>, <em>Challenger</em> and <em>Problem Setter</em> appear on your profile as you take part.</p>
+      <p>Everyone starts with 1 reputation, and it never drops below 1. Posts and comments a moderator removes stop earning reputation.</p>
+      <p><strong>Awards</strong> mark milestones, and each one upgrades as you go: <span class="tier-word" data-tier="bronze">Bronze</span>, <span class="tier-word" data-tier="silver">Silver</span>, <span class="tier-word" data-tier="gold">Gold</span>, <span class="tier-word" data-tier="platinum">Platinum</span> and finally <span class="tier-word" data-tier="diamond">Diamond</span>. You’ll find them on your profile, with how far you are from the next tier.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Award</th><th>Bronze → Diamond</th></tr></thead>
+        <tbody>
+          ${AWARD_ROWS}
+        </tbody>
+      </table></div>
+
+      <h2 id="moderation">Reporting, blocking and moderation</h2>
+      <p>If a post or comment breaks these rules, open its <strong>⋯</strong> menu and choose <strong>Report</strong>. Pick the rule it breaks and add details if they help. Only moderators see who sent a report, and you’ll get a notification when they’ve looked at it.</p>
+      <p>Members with a <strong>Mod</strong> or <strong>Admin</strong> badge look after Findit. Depending on what happened, a moderator can:</p>
+      <ul>
+        <li><strong>Remove</strong> the post or comment (moderators can restore it if it was a mistake).</li>
+        <li>Send a <strong>warning</strong>.</li>
+        <li><strong>Take away reputation</strong> (10 to 100 points).</li>
+        <li><strong>Suspend</strong> the account for 1 to 30 days (a “soft ban”): you can still read, but not post, comment or vote.</li>
+        <li><strong>Ban</strong> the account, so it can’t log in any more.</li>
+      </ul>
+      <p>Moderators can also mark the best answer on a Help Needed post, or a helpful solution on a challenge. Admins can do everything moderators can, appoint moderators, post announcements and see the site’s insights and the moderators’ activity log. If you think a decision was wrong, <a href="help.html#contact">contact us</a> and choose “Appeal a moderation decision”.</p>
+      <p>Don’t want to see someone? Open their profile and choose <strong>Block</strong>. Their posts and comments are hidden from you (you can still open one if you want), and they can’t send you notifications. They aren’t told, and you can unblock them in <a href="settings.html#blocked">Settings</a>.</p>
 
       <h2 id="code">Challenges and running code</h2>
       <p>Python and JavaScript code blocks have a <strong>Run</strong> button, and every challenge has an editor with tests. Your code runs inside your own browser, in an isolated sandbox:</p>
@@ -366,7 +404,9 @@ page({
       <h2 id="privacy">Privacy</h2>
       <p>This version of Findit is a prototype without a server. That means:</p>
       <ul>
-        <li><strong>Everything you create stays in this browser</strong> (in local storage): your account, posts, comments, votes and saved posts. Nothing is sent to us or anyone else.</li>
+        <li><strong>Everything you create stays in this browser</strong> (in local storage): your account, posts, comments, votes, saved posts, reports and messages. Nothing is sent to us or anyone else.</li>
+        <li>Because there’s no server, <strong>the first account created in a browser becomes its admin</strong>, so there’s always someone to review reports. Admins can appoint moderators.</li>
+        <li>Your saved posts are private unless you choose to show them on your profile. Your list of blocked members is only visible to you.</li>
         <li>Your password is never stored as typed. It is salted and hashed with PBKDF2 (SHA-256) before it is saved.</li>
         <li>Other people can't see your posts, because they are only stored on your device.</li>
         <li>Clearing your browser data deletes your account and everything you posted.</li>
@@ -380,7 +420,7 @@ page({
         <li>Answers come from community members. Check important information yourself before relying on it.</li>
         <li>Findit is a student project provided as is, without warranties.</li>
       </ul>
-      <p class="muted">Questions or a problem to report? Post in the Discussion category and tag it <code>meta</code>.</p>
+      <p class="muted">Questions, or a problem to report? See <a href="help.html">Help &amp; FAQ</a> or <a href="help.html#contact">contact us</a>.</p>
     </article>`,
   aside: `<aside class="aside" aria-label="On this page">
     <nav class="card card-pad" aria-labelledby="toc-title">
@@ -389,13 +429,125 @@ page({
         <li><a href="#rules">The rules</a></li>
         <li><a href="#good-post">Writing a good post</a></li>
         <li><a href="#categories">Categories</a></li>
-        <li><a href="#reputation">Votes and reputation</a></li>
+        <li><a href="#reputation">Reputation and awards</a></li>
+        <li><a href="#moderation">Reporting and moderation</a></li>
         <li><a href="#code">Challenges and running code</a></li>
         <li><a href="#privacy">Privacy</a></li>
         <li><a href="#terms">Terms of use</a></li>
       </ul>
     </nav>
   </aside>`,
+});
+
+/* ---------------------------------------------------------------- help & FAQ */
+
+// Questions are grouped; each answer is trusted HTML written here.
+const FAQ = [
+  { id: 'faq-start', title: 'Getting started', items: [
+    ['What is Findit?', '<p>A forum for computer science students and educators. Ask for help when you’re stuck, share ideas and projects, discuss, swap resources, and solve coding challenges that run right in your browser.</p>'],
+    ['Do I need an account?', '<p>Not to read, search or run code. You need one to post, comment, vote, save posts or report something. Signing up takes a minute: choose <strong>Sign up</strong> at the top of the page.</p>'],
+    ['Why can’t I log in on another device?', '<p>This version of Findit has no server, so your account lives only in the browser you created it in. Clearing your browser data deletes it.</p>'],
+    ['Can I use more than one account?', '<p>Yes. Open the account menu (your picture, top right) and choose <strong>Add another account</strong>. You can then switch between them from the same menu without typing your password again.</p>'],
+  ] },
+  { id: 'faq-posting', title: 'Asking and answering', items: [
+    ['How do I get a good answer quickly?', '<p>Use a specific title, paste the smallest piece of code that shows the problem plus the full error message, and say what you expected and what you already tried. Add the language and a few tags. The <a href="guidelines.html#good-post">guidelines</a> have more tips.</p>'],
+    ['What does accepting an answer do?', '<p>It marks your question as answered so others with the same problem can find the fix, and gives the person who answered +15 reputation. Moderators can also mark the best answer on any Help Needed post.</p>'],
+    ['How do I put code in a post?', '<p>Wrap it in a code block: a line with <code>~~~python</code> (or another language), your code, then a line with <code>~~~</code>. Python and JavaScript blocks get a <strong>Run</strong> button.</p>'],
+    ['Can I edit or delete what I wrote?', '<p>Yes. Your own posts have <strong>Edit</strong> and <strong>Delete</strong> buttons, and so do your comments. A deleted comment that has replies shows as “deleted” so the conversation still makes sense.</p>'],
+  ] },
+  { id: 'faq-code', title: 'Challenges and code', items: [
+    ['How do challenges work?', '<p>Write the function the challenge asks for and press <strong>Run tests</strong>. When every test passes, the challenge counts as solved and you earn 5, 10 or 20 reputation depending on its difficulty. Solutions other people shared stay hidden until you solve it yourself.</p>'],
+    ['Is it safe to run code here?', '<p>Yes. Code runs in an isolated sandbox in your browser: it can’t read the page or your account, has no network access, and is stopped after a few seconds. Python downloads once (about 10&nbsp;MB) the first time you run it.</p>'],
+  ] },
+  { id: 'faq-awards', title: 'Reputation and awards', items: [
+    ['How do I earn reputation?', '<p>When people upvote your posts (+5) and comments (+10), when your answer is accepted (+15) and when you solve challenges. Downvotes cost 2. The full table is in the <a href="guidelines.html#reputation">guidelines</a>.</p>'],
+    ['How do awards work?', '<p>There are eight awards, such as <em>Helper</em>, <em>Well liked</em> and <em>Veteran</em>. Each one upgrades as you reach milestones: <span class="tier-word" data-tier="bronze">Bronze</span>, <span class="tier-word" data-tier="silver">Silver</span>, <span class="tier-word" data-tier="gold">Gold</span>, <span class="tier-word" data-tier="platinum">Platinum</span> and <span class="tier-word" data-tier="diamond">Diamond</span>. For example, <em>Well liked</em> upgrades at 10, 50, 100, 250 and 500 upvotes. Your profile shows each award and how close the next tier is.</p>'],
+  ] },
+  { id: 'faq-safety', title: 'Safety and moderation', items: [
+    ['How do I report a post or comment?', '<p>Open its <strong>⋯</strong> menu and choose <strong>Report</strong>, then pick the rule it breaks. Only moderators see who sent a report; the author isn’t told. You’ll get a notification once a moderator has reviewed it.</p>'],
+    ['What can moderators do?', '<p>Remove posts and comments, send warnings, take away reputation, suspend an account for 1 to 30 days (a “soft ban”: you can read but not post, comment or vote) or ban it. They can also mark best answers and helpful solutions. Admins can do all of that, appoint moderators, and post announcements.</p>'],
+    ['How do I block someone?', '<p>Open their profile and choose <strong>Block</strong>, or use <strong>Block</strong> in the <strong>⋯</strong> menu on one of their comments. Their posts and comments are hidden from you and they can’t send you notifications. They aren’t told. Unblock them any time in <a href="settings.html#blocked">Settings</a>.</p>'],
+    ['I think a moderator made a mistake. What can I do?', '<p>Send us a message with the form below and choose <strong>Appeal a moderation decision</strong>. Another member of staff will look at it.</p>'],
+    ['Who are the moderators and admins?', '<p>They have a <strong>Mod</strong> or <strong>Admin</strong> badge next to their name. Because this demo has no server, the first account created in a browser becomes that browser’s admin, and admins can appoint moderators from the admin panel.</p>'],
+  ] },
+  { id: 'faq-account', title: 'Account and privacy', items: [
+    ['Can other people see my saved posts?', '<p>Not unless you want them to. Saved posts are private by default. To show them on your profile, open the <strong>Saved</strong> tab on your profile or go to <a href="settings.html#privacy">Settings</a>.</p>'],
+    ['I forgot my password.', '<p>Choose <strong>Log in</strong>, then <strong>Forgot password?</strong>. There’s no email server in this demo, so you confirm your email address and username, then choose a new password.</p>'],
+    ['Where is my data stored?', '<p>Only in this browser’s local storage. Passwords are salted and hashed before they’re saved. See <a href="guidelines.html#privacy">Privacy</a> for details.</p>'],
+  ] },
+];
+
+const faqHtml = FAQ.map((g) => `      <section class="faq-group" aria-labelledby="${g.id}">
+        <h2 id="${g.id}">${g.title}</h2>
+${g.items.map(([q, a]) => `        <details class="faq-item"><summary>${q}</summary><div class="faq-answer">${a}</div></details>`).join('\n')}
+      </section>`).join('\n');
+
+page({
+  file: 'help.html',
+  page: 'help',
+  title: 'Help and FAQ · Findit',
+  description: 'Answers to common questions about Findit, and a form to contact the Findit team.',
+  main: `    <article class="card doc prose help-doc">
+      <h1>Help and FAQ</h1>
+      <p class="lead">Answers to the questions people ask most. Can’t find yours? <a href="#contact">Send us a message</a>.</p>
+      <div class="faq-search" role="search" aria-label="Questions">
+        <label class="sr-only" for="faq-filter">Search the questions</label>
+        ${i('search', 'faq-search-icon')}
+        <input class="input" id="faq-filter" type="search" placeholder="Search the questions, e.g. password, report, awards" autocomplete="off" maxlength="80">
+      </div>
+      <p class="sr-only" id="faq-status" role="status"></p>
+      <div class="empty faq-empty" id="faq-empty" hidden><h2>No questions match</h2><p>Try another word, or <a href="#contact">ask us directly</a>.</p></div>
+${faqHtml}
+    </article>
+    <section class="card form-card contact-card" id="contact" aria-labelledby="contact-title">
+      <h2 class="form-card-title" id="contact-title">Contact us</h2>
+      <p class="form-card-sub">Questions, problems, ideas or an appeal: messages go to Findit’s moderators and admins, who read them in the admin panel.</p>
+      <div id="contact-root"></div>
+    </section>
+    <div id="your-messages-root"></div>
+    ${NOSCRIPT}`,
+  aside: `<aside class="aside" aria-label="On this page">
+    <nav class="card card-pad" aria-labelledby="toc-title">
+      <h2 class="card-title" id="toc-title" style="margin-bottom:8px">On this page</h2>
+      <ul class="toc">
+${FAQ.map((g) => `        <li><a href="#${g.id}">${g.title}</a></li>`).join('\n')}
+        <li><a href="#contact">Contact us</a></li>
+      </ul>
+    </nav>
+    <section class="card card-pad" aria-labelledby="more-help-title">
+      <h2 class="card-title" id="more-help-title" style="margin-bottom:8px">More help</h2>
+      <ul class="toc">
+        <li><a href="guidelines.html">Community guidelines</a></li>
+        <li><a href="guidelines.html#moderation">Reporting and moderation</a></li>
+        <li><a href="guidelines.html#privacy">Privacy</a></li>
+      </ul>
+    </section>
+  </aside>`,
+});
+
+/* ---------------------------------------------------------------- settings */
+
+page({
+  file: 'settings.html',
+  page: 'settings',
+  title: 'Settings · Findit',
+  description: 'Choose who can see your saved posts and manage the members you blocked.',
+  shellClass: 'no-aside',
+  mainClass: 'narrow',
+  main: `    <div id="settings-root"></div>
+    ${NOSCRIPT}`,
+});
+
+/* ---------------------------------------------------------------- admin panel */
+
+page({
+  file: 'admin.html',
+  page: 'admin',
+  title: 'Admin panel · Findit',
+  description: 'Review reports, moderate members, read messages and see how Findit is doing.',
+  shellClass: 'no-aside',
+  main: `    <div id="admin-root"></div>
+    ${NOSCRIPT}`,
 });
 
 /* ---------------------------------------------------------------- old landing page */
