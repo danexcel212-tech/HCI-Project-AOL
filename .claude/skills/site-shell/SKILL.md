@@ -5,7 +5,7 @@ description: Change what every Findit page shares, or add a page. Use when chang
 
 # The site shell and tools/build-pages.js
 
-The HTML pages are generated. `tools/build-pages.js` writes `index.html`, `post.html`, `submit.html`, `user.html`, `guidelines.html`, `sandbox.html` and `landing_page.html` (a redirect to `index.html`). A hook blocks direct edits to those files, and editing the generator makes the PostToolUse hook regenerate them, so after an edit just review `git diff -- '*.html'`. To regenerate by hand: `node tools/build-pages.js .`.
+The HTML pages are generated. `tools/build-pages.js` writes `index.html`, `post.html`, `submit.html`, `user.html`, `guidelines.html`, `sandbox.html`, `help.html`, `settings.html`, `admin.html` and `landing_page.html` (a redirect to `index.html`). A hook blocks direct edits to those files, and editing the generator makes the PostToolUse hook regenerate them, so after an edit just review `git diff -- '*.html'`. To regenerate by hand: `node tools/build-pages.js .`.
 
 ## What lives where
 

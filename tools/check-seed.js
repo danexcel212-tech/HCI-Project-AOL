@@ -39,7 +39,7 @@ if (!seed) {
   process.exit(1);
 }
 
-const { categories, languages, users, posts, comments } = seed;
+const { categories, languages, users, posts, comments, awards } = seed;
 const cats = new Set(categories.map((c) => c.id));
 const langs = new Set(languages.map((l) => l.id));
 const names = new Set();
@@ -47,7 +47,21 @@ for (const u of users) {
   if (names.has(u.username)) bad('duplicate user ' + u.username);
   names.add(u.username);
   if (!/^[a-z0-9_.]{3,20}$/.test(u.username)) bad('user ' + u.username + ': usernames are 3–20 of a-z 0-9 _ .');
+  if (u.staff !== undefined && !['admin', 'moderator'].includes(u.staff)) bad('user ' + u.username + ': staff must be \'admin\' or \'moderator\'');
 }
+
+const awardIds = new Set();
+for (const a of awards || []) {
+  const at = 'award ' + a.id + ': ';
+  if (awardIds.has(a.id)) bad(at + 'duplicate id');
+  awardIds.add(a.id);
+  if (!a.label || !a.desc || !a.icon) bad(at + 'needs a label, desc and icon');
+  if (!Array.isArray(a.unit) || a.unit.length !== 2) bad(at + 'unit is [singular, plural]');
+  if (!Array.isArray(a.steps) || a.steps.length !== 5) bad(at + 'needs 5 steps (bronze, silver, gold, platinum, diamond)');
+  else if (a.steps.some((n, i) => !(n > 0) || (i && n <= a.steps[i - 1]))) bad(at + 'steps must be positive and increasing');
+  if (a.stepLabels && a.stepLabels.length !== 5) bad(at + 'stepLabels needs one label per step');
+}
+if (!awards || !awards.length) bad('seed.awards is missing');
 
 const postIds = new Set();
 for (const p of posts) {

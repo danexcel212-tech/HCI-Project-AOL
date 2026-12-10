@@ -74,20 +74,27 @@
     }
 
     const own = !!me && me.username === user.username;
-    if (!own && tab === 'saved') tab = 'posts';
+    const savedVisible = own || db.savedPublic(user.username);
+    if (!savedVisible && tab === 'saved') tab = 'posts';
     document.title = (own ? 'Your profile' : '@' + user.username) + ' · Findit';
 
     const stats = db.stats(user.username);
     const rep = db.reputation(user.username);
-    const role = taxonomy.role(user.role);
-    const badges = db.badges(user.username).sort((a, b) => b.earned - a.earned);
-    const earned = badges.filter((b) => b.earned).length;
+    const awards = db.awards(user.username);
     const joined = new Date(user.joinedAt).toLocaleDateString('en', { month: 'long', year: 'numeric' });
 
     const tile = (n, label) => '<div class="stat-tile"><strong>' + util.compact(n) + '</strong><span>' + label + '</span></div>';
 
-    const counts = tabCounts(user.username, own);
+    const counts = tabCounts(user.username, savedVisible);
     const tabLabels = { posts: 'Posts', comments: 'Comments', solved: 'Solved challenges', saved: 'Saved' };
+    const blocked = !own && db.isBlocked(user.username);
+    const canMod = !own && db.canModerate(user.username);
+
+    // Your own profile: Edit. Someone else's: Moderate (staff) and Block / Unblock.
+    const actions = !me ? '' : own
+      ? '<button type="button" class="btn btn-secondary" data-edit-profile aria-expanded="' + editingProfile + '" aria-controls="profile-form">' + icon('edit') + 'Edit profile</button>'
+      : (canMod ? '<button type="button" class="btn btn-secondary" data-moderate>' + icon('shield') + 'Moderate</button>' : '') +
+        '<button type="button" class="btn btn-ghost" data-block aria-pressed="' + blocked + '">' + icon('ban') + (blocked ? 'Unblock' : 'Block') + '</button>';
 
     root.innerHTML =
       '<section class="card profile-head" aria-labelledby="profile-name">' +
@@ -96,13 +103,15 @@
           '<span class="profile-avatar">' + face(user.username, mediaOf(user).avatar, 'xl') + '</span>' +
           '<div>' +
             '<h1 class="profile-name" id="profile-name">' + esc(user.username) + '</h1>' +
-            '<div class="profile-sub">' + ui.roleBadge(user.role, { always: true }) +
+            '<div class="profile-sub">' + ui.roleBadge(user.role, { always: true }) + ui.staffBadge(user.username, { long: true }) + ui.statusPill(user) +
               '<span>' + icon('calendar') + ' Joined ' + esc(joined) + '</span>' +
               (own ? '<span class="pill pill-success">This is you</span>' : '') +
             '</div>' +
+            awardRow(awards) +
           '</div>' +
-          (own ? '<div class="profile-actions"><button type="button" class="btn btn-secondary" data-edit-profile aria-expanded="' + editingProfile + '" aria-controls="profile-form">' + icon('edit') + 'Edit profile</button></div>' : '') +
+          (actions ? '<div class="profile-actions">' + actions + '</div>' : '') +
         '</div>' +
+        (blocked ? '<p class="notice blocked-notice">' + icon('ban') + '<span>You blocked @' + esc(user.username) + '. Their posts and comments are hidden from you elsewhere on Findit.</span></p>' : '') +
         '<p class="profile-bio"' + (editingProfile ? ' hidden' : '') + '>' + (user.bio ? esc(user.bio) : own ? '<span class="muted">Add a short bio so people know what you study or build.</span>' : '<span class="muted">No bio yet.</span>') + '</p>' +
         (own ? profileForm(user) : '') +
         '<div class="profile-stats">' +
@@ -111,16 +120,10 @@
         '</div>' +
       '</section>' +
 
-      '<section aria-labelledby="badges-title">' +
-        '<div class="section-head"><h2 class="section-title" id="badges-title">Badges</h2><span class="muted">' + earned + ' of ' + badges.length + ' earned</span></div>' +
-        '<ul class="badge-grid" role="list">' + badges.map((b) =>
-          '<li class="badge-card' + (b.earned ? '' : ' locked') + '"><span class="badge-icon">' + icon(b.earned ? b.icon : 'lock') + '</span>' +
-          '<span><strong>' + esc(b.label) + '</strong><span>' + esc(b.desc) + (b.earned ? '' : '<span class="sr-only"> (not earned yet)</span>') + '</span></span></li>'
-        ).join('') + '</ul>' +
-      '</section>' +
+      awardsHtml(awards, own) +
 
       '<div class="tab-bar" role="tablist" aria-label="Activity">' +
-        TABS.filter((t) => t !== 'saved' || own).map((t) =>
+        TABS.filter((t) => t !== 'saved' || savedVisible).map((t) =>
           '<button type="button" role="tab" id="tab-' + t + '" aria-controls="tab-panel" aria-selected="' + (t === tab) + '" tabindex="' + (t === tab ? 0 : -1) + '" data-tab="' + t + '">' +
           tabLabels[t] + ' <span class="count">' + counts[t] + '</span></button>'
         ).join('') +
@@ -163,14 +166,67 @@
     '</form>';
   }
 
-  function tabCounts(name, own) {
+  function tabCounts(name, savedVisible) {
     const posts = db.posts();
     return {
       posts: posts.filter((p) => p.author === name).length,
       comments: db.allComments().filter((c) => c.author === name && !c.deleted).length,
       solved: db.solvedChallenges(name).filter((id) => posts.some((p) => p.id === id)).length,
-      saved: own ? db.savedIds().filter((id) => posts.some((p) => p.id === id)).length : 0,
+      saved: savedVisible ? db.savedIds(name).filter((id) => posts.some((p) => p.id === id)).length : 0,
     };
+  }
+
+  /* ---------------------------------------------------------------- awards */
+
+  const TIER_COUNT = taxonomy.tiers.length;
+
+  /** Small medals next to the name for every award earned (like badges on a gaming profile). */
+  function awardRow(awards) {
+    const earned = awards.filter((a) => a.tier).sort((a, b) => b.tier - a.tier);
+    if (!earned.length) return '';
+    return '<ul class="award-row" aria-label="Awards">' + earned.map((a) =>
+      '<li><span class="award-medal sm" data-tier="' + a.tierInfo.id + '" title="' + esc(a.label + ' · ' + a.tierInfo.label) + '">' + icon(a.icon) + '</span>' +
+      '<span class="sr-only">' + esc(a.label) + ', ' + esc(a.tierInfo.label) + '</span></li>').join('') + '</ul>';
+  }
+
+  function awardValue(a) {
+    if (a.id === 'veteran') return a.value < 1 ? 'Joined today' : 'Member for ' + util.plural(a.value, 'day');
+    return util.compact(a.value) + ' ' + (a.value === 1 ? a.unit[0] : a.unit[1]);
+  }
+
+  function awardNext(a) {
+    if (!a.next) return 'Highest tier reached';
+    const at = a.stepLabels ? a.stepLabels[a.tier] : util.compact(a.next);
+    return (a.tier ? 'Next: ' : 'Earn ') + a.nextTier.label + ' at ' + at;
+  }
+
+  /**
+   * Award tracks that upgrade through bronze, silver, gold, platinum and diamond as the
+   * member reaches each milestone. Earned ones first, highest tier first.
+   */
+  function awardsHtml(awards, own) {
+    const earned = awards.filter((a) => a.tier).length;
+    const order = awards.map((a, i) => ({ a, i })).sort((x, y) => y.a.tier - x.a.tier || x.i - y.i).map((x) => x.a);
+    return '<section aria-labelledby="awards-title" id="awards">' +
+      '<div class="section-head"><h2 class="section-title" id="awards-title">Awards</h2>' +
+        '<span class="muted">' + earned + ' of ' + awards.length + ' earned · each one upgrades from bronze to diamond</span></div>' +
+      '<ul class="badge-grid award-grid" role="list">' + order.map((a) => {
+        const pct = a.next ? Math.max(0, Math.min(1, (a.value - a.prev) / (a.next - a.prev))) : 1;
+        const tierId = a.tierInfo ? a.tierInfo.id : 'none';
+        return '<li class="badge-card award-card' + (a.tier ? '' : ' locked') + '" data-tier="' + tierId + '">' +
+          '<span class="award-medal" data-tier="' + tierId + '">' + icon(a.icon) + '</span>' +
+          '<span class="award-body">' +
+            '<span class="award-name"><strong>' + esc(a.label) + '</strong>' +
+              (a.tier ? '<span class="tier-label" data-tier="' + tierId + '">' + esc(a.tierInfo.label) + '</span>' : '<span class="sr-only"> (not earned yet)</span>') + '</span>' +
+            '<span class="award-desc">' + esc(a.desc) + '</span>' +
+            '<span class="award-meta"><span>' + esc(awardValue(a)) + '</span>' +
+              '<span class="tier-pips" aria-hidden="true">' + taxonomy.tiers.map((t, i) => '<span' + (i < a.tier ? ' class="on"' : '') + '></span>').join('') + '</span></span>' +
+            '<span class="award-bar" aria-hidden="true"><span style="width:' + Math.round(pct * 100) + '%"></span></span>' +
+            '<span class="award-next">' + esc(awardNext(a)) + (a.tier ? '<span class="sr-only">. Level ' + a.tier + ' of ' + TIER_COUNT + '.</span>' : '') + '</span>' +
+          '</span></li>';
+      }).join('') + '</ul>' +
+      (own ? '<p class="hint awards-hint">You’ll get a message when an award upgrades. <a href="guidelines.html#reputation">How awards work</a></p>' : '') +
+    '</section>';
   }
 
   function renderTab(name, own) {
@@ -213,11 +269,18 @@
           actions: own ? '<a class="btn btn-primary" href="index.html?cat=challenge">' + icon('cat-challenge') + 'Browse challenges</a>' : '',
         });
     } else if (tab === 'saved') {
-      const saved = db.savedIds();
+      const saved = db.savedIds(name);
       const list = saved.map((id) => posts.find((p) => p.id === id)).filter(Boolean);
-      html = list.length
+      const isPublic = db.savedPublic(name);
+      // Your own list says who can see it, with a switch right there.
+      const note = own
+        ? '<div class="notice privacy-note">' + icon(isPublic ? 'eye' : 'lock') + '<span>' +
+          (isPublic ? 'Your saved posts are <strong>public</strong>: anyone who visits your profile can see this list.' : 'Your saved posts are <strong>private</strong>: only you can see this list.') +
+          ' <button type="button" class="link-btn" data-saved-privacy="' + (isPublic ? 'private' : 'public') + '">' + (isPublic ? 'Make them private' : 'Show them on my profile') + '</button></span></div>'
+        : '';
+      html = note + (list.length
         ? '<div class="post-list">' + list.map((p) => ui.postCard(p)).join('') + '</div>'
-        : ui.emptyState({ iconName: 'bookmark', title: 'No saved posts yet', text: 'Press Save on any post to keep it here.' });
+        : ui.emptyState({ iconName: 'bookmark', title: own ? 'No saved posts yet' : '@' + name + ' hasn’t saved any posts yet', text: own ? 'Press Save on any post to keep it here.' : '' }));
     }
     panel.innerHTML = html;
   }
@@ -238,6 +301,12 @@
     const me = auth.current();
     const name = username();
     renderTab(name, !!me && me.username === name);
+  }
+
+  function rerender(focusSelector) {
+    render();
+    const el = focusSelector && $(focusSelector, root);
+    if (el) el.focus();
   }
 
   /** Show the draft picture and banner without re-rendering the form. */
@@ -285,6 +354,24 @@
     const t = e.target;
     if (!(t instanceof Element)) return;
     if (t.closest('[data-login]')) { ui.openAuth('login'); return; }
+    if (t.closest('[data-block]')) {
+      F.mod.toggleBlock(username()).then(() => rerender('[data-block]'));
+      return;
+    }
+    if (t.closest('[data-moderate]')) {
+      F.mod.openModerate(username(), { then: () => rerender('[data-moderate]') });
+      return;
+    }
+    const privacy = t.closest('[data-saved-privacy]');
+    if (privacy) {
+      const pub = privacy.dataset.savedPrivacy === 'public';
+      db.setSavedPublic(pub);
+      selectTab('saved', false);
+      const again = $('[data-saved-privacy]', root);
+      if (again) again.focus();
+      ui.toast(pub ? 'Your saved posts now show on your profile.' : 'Your saved posts are private again.', { type: 'success' });
+      return;
+    }
     if (t.closest('[data-signup]')) { ui.openAuth('signup'); return; }
     const tabBtn = t.closest('[role="tab"]');
     if (tabBtn) { selectTab(tabBtn.dataset.tab, false); return; }
@@ -382,6 +469,8 @@
   };
   events.on('auth', refresh);
   events.on('external-change', refresh);
+  events.on('moderation', refresh);
+  events.on('blocks', refresh);
 
   render();
 })();

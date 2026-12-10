@@ -26,6 +26,7 @@ The fast checks (`seed`, `syntax`) take seconds; the hooks already run them on e
 | post page, comments, code blocks, runner, challenges | `post` (+ `refs` if challenge or runner code changed) |
 | create/edit post, Markdown editor, profile | `submit` |
 | notifications, accounts, profile picture/banner, editor keys, sandbox | `features` |
+| reports, ⋯ menus, admin panel, sanctions, blocking, saved privacy, help/contact, settings, awards, password fields | `moderation` |
 | `js/data.js` challenges | `refs` |
 | loading, paths, workers | `file` (the site opened from `file://`) |
 | any markup, colours, dialogs, menus | `a11y` (must report `NO AXE VIOLATIONS`) |

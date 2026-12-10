@@ -14,6 +14,9 @@ const PAGES = [
   ['sandbox', 'sandbox.html'],
   ['sandbox-link', 'sandbox.html#lang=javascript&code=Y29uc29sZS5sb2coMSk'],
   ['notfound', 'post.html?id=nope'],
+  ['help', 'help.html'],
+  ['settings', 'settings.html'],
+  ['admin', 'admin.html'],
 ];
 const SIZES = { desktop: { width: 1440, height: 900 }, tablet: { width: 900, height: 1100 }, phone: { width: 390, height: 844 } };
 
