@@ -1,0 +1,247 @@
+// Home feed + auth flows.
+const path = require('path');
+const { OUT, serve, launch, newPage } = require('./lib');
+
+let failures = 0;
+function check(cond, msg, extra) {
+  if (!cond) failures++;
+  console.log((cond ? '  ok  ' : '  XX  ') + msg + (extra !== undefined && !cond ? '  → ' + JSON.stringify(extra) : ''));
+}
+
+(async () => {
+  const srv = await serve();
+  const browser = await launch();
+  const page = await newPage(browser);
+  const B = 'http://localhost:8790/';
+  await page.goto(B + 'index.html');
+
+  const cards = () => page.$$eval('.post-card', (els) => els.length);
+  const qs = () => page.evaluate(() => location.search);
+
+  console.log('Search');
+  await page.fill('#search-input', 'binary search');
+  await page.waitForTimeout(400);
+  check((await qs()).includes('q=binary+search'), 'URL has the query', await qs());
+  const n1 = await cards();
+  check(n1 > 0, 'search finds posts', n1);
+  check(await page.$$eval('.post-card mark', (m) => m.length) > 0, 'matches are highlighted');
+  check(await page.$eval('#feed-title', (h) => h.textContent) === 'Search results', 'title says Search results');
+  check(await page.isVisible('#search-sort') && await page.inputValue('#search-sort') === 'relevance', 'Best match sort active while searching');
+  check(!(await page.isVisible('#feed-sort')), 'Latest/Top/Hot hidden while searching');
+  check(!(await page.isVisible('.hero')), 'hero hidden while searching');
+
+  console.log('Empty search');
+  await page.fill('#search-input', 'zzqqxx nothing');
+  await page.waitForTimeout(400);
+  check(await page.isVisible('.empty'), 'empty state shown');
+  const emptyText = await page.textContent('.empty');
+  check(/No posts match/.test(emptyText) && /Ask a question/.test(emptyText), 'empty state has message + ask action', emptyText);
+  await page.click('.empty [data-clear-all]');
+  await page.waitForTimeout(200);
+  check((await cards()) === 12, 'clear restores first page', await cards());
+  check((await qs()) === '', 'URL cleared', await qs());
+
+  console.log('Category + language filters');
+  await page.click('#category-nav [data-nav-cat="help"]');
+  await page.waitForTimeout(150);
+  check((await qs()) === '?cat=help', 'cat in URL', await qs());
+  check(await page.$eval('#category-nav [data-nav-cat="help"]', (a) => a.getAttribute('aria-current')) === 'page', 'active category marked');
+  const helpCount = await cards();
+  const allHelp = await page.$$eval('.post-card', (els) => els.every((e) => e.querySelector('.pill-cat[data-cat="help"]')));
+  check(allHelp, 'every card is Help Needed');
+  await page.click('#lang-filter [data-lang-toggle="python"]');
+  await page.waitForTimeout(150);
+  check((await qs()) === '?cat=help&lang=python', 'lang added to URL', await qs());
+  const allPy = await page.$$eval('.post-card', (els) => els.every((e) => e.querySelector('[data-filter-lang="python"]')));
+  check(allPy && (await cards()) <= helpCount, 'cards all Python + Help');
+  check(await page.$$eval('#feed-summary .chip', (c) => c.length) === 2, 'two chips shown');
+  await page.click('#lang-filter [data-lang-toggle="javascript"]');
+  await page.waitForTimeout(150);
+  check((await qs()) === '?cat=help&lang=python,javascript', 'two languages combine (OR)', await qs());
+  const pyCount = await page.$eval('#lang-filter [data-lang-toggle="python"] .count', (e) => e.textContent);
+  check(/^\d+/.test(pyCount), 'facet counts present', pyCount);
+
+  console.log('Remove chip, Back button');
+  await page.click('#feed-summary [data-remove="cat"]');
+  await page.waitForTimeout(150);
+  check((await qs()) === '?lang=python,javascript', 'category chip removed', await qs());
+  check(await page.evaluate(() => document.activeElement.classList.contains('chip-remove')), 'focus moved to next chip');
+  await page.goBack();
+  await page.waitForTimeout(200);
+  check((await qs()) === '?cat=help&lang=python,javascript', 'Back restores previous filters', await qs());
+  check(await page.$$eval('#feed-summary .chip', (c) => c.length) === 3, 'chips restored after Back');
+
+  console.log('Sort');
+  await page.click('[data-nav="home"] a');
+  await page.waitForTimeout(150);
+  await page.click('[data-sort="top"]');
+  await page.waitForTimeout(150);
+  const scores = await page.$$eval('.post-card .vote-score', (els) => els.map((e) => parseInt(e.textContent.replace(/\D+/g, ''), 10)));
+  check(scores.every((s, i) => i === 0 || scores[i - 1] >= s), 'Top is sorted by score', scores);
+  check((await qs()) === '?sort=top', 'sort in URL', await qs());
+  await page.click('[data-sort="hot"]');
+  await page.waitForTimeout(100);
+  check(await page.$eval('[data-sort="hot"]', (b) => b.getAttribute('aria-pressed')) === 'true', 'Hot pressed');
+  await page.click('[data-sort="latest"]');
+
+  console.log('Show more');
+  await page.click('#show-more');
+  await page.waitForTimeout(150);
+  check((await cards()) === 24, '24 cards after Show more', await cards());
+  check(await page.evaluate(() => document.activeElement.classList.contains('stretched')), 'focus moved to first new card');
+
+  console.log('Tag pill on a card');
+  await page.click('[data-nav="home"] a');
+  await page.waitForTimeout(100);
+  const tag = await page.$eval('.post-card .pill-tag', (a) => a.dataset.filterTag);
+  await page.click('.post-card .pill-tag');
+  await page.waitForTimeout(150);
+  check((await qs()) === '?tag=' + tag, 'tag filter applied', await qs());
+
+  console.log('Vote while logged out → auth dialog → sign up → vote applied');
+  await page.click('[data-nav="home"] a');
+  await page.waitForTimeout(100);
+  const firstId = await page.$eval('.post-card', (e) => e.dataset.postId);
+  const before = await page.$eval('.post-card .vote-score', (e) => parseInt(e.textContent.replace(/\D+/g, ''), 10));
+  await page.click('.post-card .vote-btn.up');
+  await page.waitForTimeout(150);
+  check(await page.isVisible('dialog.auth-dialog'), 'auth dialog opens');
+  check(/Log in to vote/.test(await page.textContent('#auth-reason')), 'dialog explains why');
+  await page.click('.auth-tabs [data-auth-view="signup"]');
+  check(await page.isVisible('#su-rules'), 'password rules visible before typing');
+  await page.fill('#su-username', 'Test_User');
+  await page.waitForTimeout(300);
+  check(/is available/.test(await page.textContent('#su-username-msg')), 'username availability', await page.textContent('#su-username-msg'));
+  await page.fill('#su-username', 'kairu');
+  await page.waitForTimeout(300);
+  check(/taken/.test(await page.textContent('#su-username-msg')), 'taken username detected');
+  await page.fill('#su-username', 'test_user');
+  await page.fill('#su-email', 'test@example.com');
+  await page.fill('#su-pw', 'abc');
+  check(await page.$eval('#su-rules [data-rule="length"]', (li) => !li.classList.contains('ok')), 'length rule not met yet');
+  await page.fill('#su-pw', 'hunter22x');
+  check(await page.$$eval('#su-rules li.ok', (l) => l.length) === 3, 'all rules met live');
+  await page.fill('#su-pw2', 'hunter22y');
+  await page.press('#su-pw2', 'Tab');
+  check(/don't match/.test(await page.textContent('#su-match')), 'mismatch shown', await page.textContent('#su-match'));
+  await page.click('[data-toggle-pw="su-pw2"]');
+  check(await page.$eval('#su-pw2', (i) => i.type) === 'text', 'show password works');
+  await page.fill('#su-pw2', 'hunter22x');
+  check(/Passwords match/.test(await page.textContent('#su-match')), 'match shown');
+  await page.click('form[data-view="signup"] button[type="submit"]');
+  await page.waitForTimeout(800);
+  check(!(await page.isVisible('dialog.auth-dialog')), 'dialog closed after signup');
+  check(await page.evaluate(() => document.documentElement.dataset.auth) === 'in', 'logged in');
+  const after = await page.$eval('.post-card[data-post-id="' + firstId + '"] .vote-score', (e) => parseInt(e.textContent.replace(/\D+/g, ''), 10));
+  check(after === before + 1, 'pending vote applied after signup', [before, after]);
+  check(await page.$eval('.post-card[data-post-id="' + firstId + '"] .vote-btn.up', (b) => b.getAttribute('aria-pressed')) === 'true', 'upvote pressed');
+  await page.click('.post-card[data-post-id="' + firstId + '"] .vote-btn.up');
+  await page.waitForTimeout(100);
+  const undone = await page.$eval('.post-card[data-post-id="' + firstId + '"] .vote-score', (e) => parseInt(e.textContent.replace(/\D+/g, ''), 10));
+  check(undone === before, 'clicking again removes the vote', undone);
+  await page.click('.post-card[data-post-id="' + firstId + '"] .vote-btn.down');
+  await page.waitForTimeout(100);
+  check(await page.$eval('.post-card[data-post-id="' + firstId + '"] .vote-score', (e) => parseInt(e.textContent.replace(/\D+/g, ''), 10)) === before - 1, 'downvote works');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('findit.v1.users'))[0]);
+  check(stored.pw && stored.pw.algo === 'pbkdf2-sha256' && !JSON.stringify(stored).includes('hunter22x'), 'password stored hashed, not in plain text', stored.pw);
+
+  console.log('Logout / wrong password / login with email');
+  await page.click('.user-menu-btn');
+  check(await page.isVisible('#user-menu'), 'user menu opens');
+  check(await page.evaluate(() => document.activeElement.classList.contains('menu-item')), 'focus in menu');
+  await page.keyboard.press('Escape');
+  check(!(await page.isVisible('#user-menu')), 'Esc closes menu');
+  await page.click('.user-menu-btn');
+  await page.click('[data-action="logout"]');
+  await page.waitForTimeout(200);
+  check(await page.evaluate(() => document.documentElement.dataset.auth) === 'out', 'logged out');
+  await page.click('.auth-out [data-auth-open="login"]');
+  await page.fill('#login-id', 'test@example.com');
+  await page.fill('#login-pw', 'wrongpass1');
+  await page.click('form[data-view="login"] button[type="submit"]');
+  await page.waitForTimeout(600);
+  check(/incorrect/.test(await page.textContent('#login-error')), 'wrong password message', await page.textContent('#login-error'));
+  await page.fill('#login-pw', 'hunter22x');
+  await page.click('form[data-view="login"] button[type="submit"]');
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => document.documentElement.dataset.auth) === 'in', 'logged in with email');
+
+  console.log('Forgot password');
+  await page.click('.user-menu-btn');
+  await page.click('[data-action="logout"]');
+  await page.click('.auth-out [data-auth-open="login"]');
+  await page.click('[data-auth-view="forgot"]');
+  await page.fill('#fp-email', 'test@example.com');
+  await page.fill('#fp-username', 'test_user');
+  await page.fill('#fp-pw', 'newpass123');
+  await page.fill('#fp-pw2', 'newpass123');
+  await page.click('form[data-view="forgot"] button[type="submit"]');
+  await page.waitForTimeout(900);
+  check(await page.evaluate(() => document.documentElement.dataset.auth) === 'in', 'reset logs in');
+  await page.click('.user-menu-btn');
+  await page.click('[data-action="logout"]');
+  await page.click('.auth-out [data-auth-open="login"]');
+  await page.fill('#login-id', 'test_user');
+  await page.fill('#login-pw', 'newpass123');
+  await page.click('form[data-view="login"] button[type="submit"]');
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => document.documentElement.dataset.auth) === 'in', 'new password works');
+
+  console.log('Demo account login message');
+  await page.click('.user-menu-btn');
+  await page.click('[data-action="logout"]');
+  await page.click('.auth-out [data-auth-open="login"]');
+  await page.fill('#login-id', 'kairu');
+  await page.fill('#login-pw', 'whatever1');
+  await page.click('form[data-view="login"] button[type="submit"]');
+  await page.waitForTimeout(600);
+  check(/demo account/.test(await page.textContent('#login-error')), 'demo account explained');
+  await page.keyboard.press('Escape');
+
+  console.log('Theme toggle');
+  await page.click('.topbar .theme-toggle');
+  check(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'light theme');
+  await page.screenshot({ path: path.join(OUT, 'flow-light-home.png') });
+  await page.reload();
+  check(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'theme persists after reload');
+
+  console.log('Hero dismiss persists');
+  await page.click('.hero-close');
+  await page.reload();
+  check(!(await page.isVisible('.hero')), 'hero stays hidden');
+
+  console.log('Filter sheet (tablet)');
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await page.click('.filter-toggle');
+  check(await page.isVisible('dialog.sheet'), 'sheet opens');
+  await page.click('dialog.sheet [data-nav-cat="challenge"]');
+  await page.click('dialog.sheet [data-lang-toggle="javascript"]');
+  await page.waitForTimeout(100);
+  const done = await page.textContent('#sheet-done');
+  check(/Show \d+ post/.test(done), 'sheet shows live result count', done);
+  await page.screenshot({ path: path.join(OUT, 'flow-sheet.png') });
+  await page.click('#sheet-done');
+  check((await qs()) === '?cat=challenge&lang=javascript', 'sheet filters applied', await qs());
+  check(await page.$eval('.filter-toggle .badge-count', (b) => b.textContent.trim().startsWith('2')), 'badge shows 2 active');
+
+  console.log('Phone drawer');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('.nav-toggle');
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => document.querySelector('#sidebar').classList.contains('is-open')), 'drawer opens');
+  check(await page.evaluate(() => document.querySelector('.main').inert), 'content behind is inert');
+  await page.screenshot({ path: path.join(OUT, 'flow-drawer.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check(!(await page.evaluate(() => document.querySelector('#sidebar').classList.contains('is-open'))), 'Esc closes drawer');
+  check(await page.evaluate(() => document.activeElement.classList.contains('nav-toggle')), 'focus returns to menu button');
+  await page.click('.search-toggle');
+  check(await page.isVisible('#search-input'), 'phone search opens');
+  await page.screenshot({ path: path.join(OUT, 'flow-phone-search.png') });
+
+  console.log(page.errors.length ? 'ERRORS:\n' + page.errors.join('\n') : 'no console errors');
+  await browser.close();
+  srv.close();
+  console.log(failures ? failures + ' FAILED' : 'ALL PASSED');
+  if (failures) process.exitCode = 1;
+})();

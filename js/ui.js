@@ -1,6 +1,7 @@
 /*
  * Shared UI: header, navigation, theme, auth dialog, toasts, post cards, votes.
- * Each page calls Findit.ui.initShell({ page }) and then renders its own content.
+ * This file sets up the shell itself (initShell, from <body data-page>), so each
+ * page script only renders its own content.
  */
 (function () {
   'use strict';
