@@ -22,7 +22,7 @@ Runtime behaviour of the shell (menus, auth dialog, notifications, current-nav h
 ## Add a page
 
 1. Add a `page({...})` call (copy the sandbox one) with a unique `file` and `page` name, a title like `"Thing · Findit"`, a one-sentence description, `main` holding `<div id="<page>-root"></div>` plus `${NOSCRIPT}`, and an `aside` if it has one.
-2. Add `SCRIPTS.<page>`: always `'data', 'core'`, then what it needs (`'markdown', 'editor', 'runner'` for code; `'vendor/marked.umd'` first if it renders Markdown), then `'ui'`, then `'<page>'`.
+2. Add `SCRIPTS.<page>`: always `...JQUERY, 'data', 'core'`, then what it needs (`'markdown', 'editor', 'runner'` for code; `'vendor/marked.umd'` first if it renders Markdown), then `'validation', 'ui'`, then `'<page>'`.
 3. Create `js/<page>.js` as an IIFE: `'use strict'; const F = window.Findit; const { util, db, ui } = F;`. Render into the root and set `document.title` if it depends on data.
 4. Navigation: add an `<li data-nav="<page>">` to the sidebar list, and make `initShell` in `js/ui.js` mark it current (see how `guidelines` and `sandbox` are handled).
 5. Add the page to `PAGES` in `tools/test/smoke.js` and `tools/test/a11y.js`, then run the `verify` skill.
@@ -38,4 +38,4 @@ Runtime behaviour of the shell (menus, auth dialog, notifications, current-nav h
 
 - Don't hand-edit the generated `.html` files, and don't add inline `<script>` or `<style>` to them.
 - Don't use absolute `/` URLs, ES modules or `fetch()` of local files: the site must work from `file://`.
-- Don't add third-party scripts or fonts.
+- Don't add third-party scripts or fonts beyond the ones in `js/vendor/` (jQuery, the jQuery Validation Plugin, jQuery UI effects, marked).

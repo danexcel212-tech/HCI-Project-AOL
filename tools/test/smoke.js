@@ -36,9 +36,11 @@ const SIZES = { desktop: { width: 1440, height: 900 }, tablet: { width: 900, hei
         h1: Array.from(document.querySelectorAll('h1')).map((h) => h.textContent.trim()),
         overflowX: document.documentElement.scrollWidth > window.innerWidth,
         cards: document.querySelectorAll('.post-card').length,
+        // The course checklist: jQuery, the jQuery Validation Plugin and jQuery UI effects on every page.
+        jquery: typeof window.jQuery === 'function' && typeof jQuery.fn.validate === 'function' && typeof jQuery.fn.effect === 'function',
       }));
       await page.screenshot({ path: path.join(OUT, sizeName + '-' + name + '.png'), fullPage: false });
-      const bad = page.errors.length || info.overflowX || info.h1.length !== 1;
+      const bad = page.errors.length || info.overflowX || info.h1.length !== 1 || !info.jquery;
       if (bad) problems++;
       console.log((bad ? 'XX ' : 'ok ') + sizeName.padEnd(8) + name.padEnd(13) + JSON.stringify(info) + (page.errors.length ? '\n   ' + page.errors.join('\n   ') : ''));
       await page.context().close();

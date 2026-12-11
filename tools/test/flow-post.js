@@ -96,6 +96,20 @@ async function setCode(page, code) {
   await page.goto(B + 'index.html?saved=1');
   check(await page.$$eval('.post-card', (c) => c.length) === 1, 'saved view lists the post');
 
+  console.log('Linked comment flashes (jQuery UI highlight)');
+  const flashBg = () => page.$eval('#comment-c-fp-1 > .comment-main', (m) => getComputedStyle(m).backgroundColor);
+  await page.goto(B + 'post.html?id=float-precision#comment-c-fp-1');
+  await page.waitForTimeout(150);
+  check(await page.evaluate(() => document.activeElement.id) === 'comment-c-fp-1', 'the linked comment gets focus');
+  check(await flashBg() !== 'rgba(0, 0, 0, 0)', 'and its background flashes', await flashBg());
+  await page.waitForTimeout(1800);
+  check(await flashBg() === 'rgba(0, 0, 0, 0)', 'then fades back', await flashBg());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(B + 'post.html?id=float-precision#comment-c-fp-1');
+  await page.waitForTimeout(150);
+  check(await flashBg() === 'rgba(0, 0, 0, 0)', 'no flash when the visitor asks for less motion', await flashBg());
+  await page.emulateMedia({ reducedMotion: null });
+
   console.log('Run a JavaScript code block');
   await page.goto(B + 'post.html?id=float-precision');
   await page.click('.post-body .code-block[data-runnable="javascript"] [data-code-action="try"]');

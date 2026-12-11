@@ -121,7 +121,7 @@
           '<p class="form-card-sub">A clear title and enough context get you faster, better answers.</p>' +
           '<div class="field">' +
             '<div class="label-row"><label class="label" for="f-title">Title</label><span class="counter" id="title-counter" aria-hidden="true"></span></div>' +
-            '<input class="input" id="f-title" maxlength="' + LIMITS.title + '" autocomplete="off" aria-describedby="title-hint title-error">' +
+            '<input class="input" id="f-title" name="title" maxlength="' + LIMITS.title + '" autocomplete="off" aria-describedby="title-hint title-error">' +
             '<p class="hint" id="title-hint">Be specific, as if you were asking a classmate. At least ' + LIMITS.titleMin + ' characters.</p>' +
             '<p class="error-text" id="title-error"></p>' +
             '<div class="notice similar" id="similar" hidden></div>' +
@@ -145,7 +145,7 @@
                   '<button type="button" data-view="preview" aria-pressed="false">Preview</button>' +
                 '</div>' +
               '</div>' +
-              '<textarea id="f-body" maxlength="' + LIMITS.body + '" aria-describedby="body-hint body-error"></textarea>' +
+              '<textarea id="f-body" name="body" maxlength="' + LIMITS.body + '" aria-describedby="body-hint body-error"></textarea>' +
               '<div class="md-preview prose" id="md-preview" hidden></div>' +
             '</div>' +
             '<p class="hint" id="body-hint">Markdown works. Put code between two lines of <code>~~~python</code> and <code>~~~</code> (or <code>```</code>) to highlight it. Python and JavaScript blocks get a Run button. <kbd>Tab</kbd> indents; press <kbd>Esc</kbd> then <kbd>Tab</kbd> to move on.</p>' +
@@ -183,13 +183,13 @@
             '</div></div>' +
           '<div class="field">' +
             '<label class="label" for="f-fn">Function name</label>' +
-            '<input class="input mono" id="f-fn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. is_balanced" maxlength="40" aria-describedby="fn-names fn-error">' +
+            '<input class="input mono" id="f-fn" name="fn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. is_balanced" maxlength="40" aria-describedby="fn-names fn-error">' +
             '<p class="fn-names" id="fn-names">Solvers write <code>python_name</code> in Python and <code>jsName</code> in JavaScript.</p>' +
             '<p class="error-text" id="fn-error"></p>' +
           '</div>' +
           '<div class="field">' +
             '<label class="label" for="f-params">Parameters</label>' +
-            '<input class="input mono" id="f-params" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. nums, target" maxlength="80" aria-describedby="params-hint params-error">' +
+            '<input class="input mono" id="f-params" name="params" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. nums, target" maxlength="80" aria-describedby="params-hint params-error">' +
             '<p class="hint" id="params-hint">Separate them with commas.</p>' +
             '<p class="error-text" id="params-error"></p>' +
           '</div>' +
@@ -726,40 +726,52 @@
    * Validation & publishing
    * ==================================================================== */
 
+  /* The jQuery Validation Plugin checks the category, title and body, and for a
+     challenge its function name and parameters (rules in setUpValidation). The test
+     rows are checked by collectTests, because each row is a pair of inputs. */
+  let validator = null;
+
+  function setUpValidation() {
+    const isChallenge = () => category() === 'challenge';
+    jQuery.validator.addMethod('functionName', () => !fnError(), () => fnError());
+    jQuery.validator.addMethod('parameterList', () => !paramsError(), () => paramsError());
+    validator = F.validation.validate(f.form(), {
+      // Problems show when someone tries to publish (publish → validate), then update as
+      // they type, so nothing turns red while the form is first being filled in.
+      onsubmit: false,
+      onfocusout: false,
+      rules: {
+        category: { required: true },
+        title: { required: true, normalizer: F.validation.trim, minlength: LIMITS.titleMin },
+        body: { required: true, normalizer: F.validation.trim, minlength: LIMITS.bodyMin },
+        fn: { functionName: { depends: isChallenge } },
+        params: { parameterList: { depends: isChallenge } },
+      },
+      messages: {
+        category: 'Choose a category.',
+        title: { required: 'Add a title.', minlength: 'Make the title a little more specific (at least ' + LIMITS.titleMin + ' characters).' },
+        body: { required: 'Add some details in the body.', minlength: 'Add a bit more detail (at least ' + LIMITS.bodyMin + ' characters).' },
+      },
+      fields: {
+        category: { message: '#cat-error' },
+        title: { message: '#title-error' },
+        body: { message: '#body-error', onCheck: (el, msg) => $('#md-editor').classList.toggle('invalid', !!msg) },
+        fn: { message: '#fn-error' },
+        params: { message: '#params-error' },
+      },
+    });
+  }
+
   function validate() {
-    const problems = [];
-    const add = (input, msg) => problems.push({ input, msg });
-
-    if (!category()) {
-      setError('cat-error', null, 'Choose a category.');
-      add($('input[name="category"]'), 'Choose a category.');
-    }
-    const title = f.title().value.trim();
-    const titleMsg = !title ? 'Add a title.' : title.length < LIMITS.titleMin ? 'Make the title a little more specific (at least ' + LIMITS.titleMin + ' characters).' : '';
-    setError('title-error', f.title(), titleMsg);
-    if (titleMsg) add(f.title(), titleMsg);
-
-    const body = f.body().value.trim();
-    const bodyMsg = !body ? 'Add some details in the body.' : body.length < LIMITS.bodyMin ? 'Add a bit more detail (at least ' + LIMITS.bodyMin + ' characters).' : '';
-    setError('body-error', null, bodyMsg);
-    $('#md-editor').classList.toggle('invalid', !!bodyMsg);
-    if (bodyMsg) {
-      f.body().setAttribute('aria-invalid', 'true');
-      add(f.body(), bodyMsg);
-    } else f.body().removeAttribute('aria-invalid');
+    validator.form(); // checks every rule and shows each field's message
+    const problems = validator.errorList.map((e) => ({ input: e.element, msg: e.message }));
 
     let challenge = null;
     if (category() === 'challenge') {
-      const fnMsg = fnError();
-      setError('fn-error', f.fn(), fnMsg);
-      if (fnMsg) add(f.fn(), fnMsg);
-      const pMsg = paramsError();
-      setError('params-error', f.params(), pMsg);
-      if (pMsg) add(f.params(), pMsg);
       const { tests, error } = collectTests();
       setError('tests-error', null, error ? error.msg : '');
-      if (error) add(error.input, error.msg);
-      if (!fnMsg && !pMsg && !error) {
+      if (error) problems.push({ input: error.input, msg: error.msg });
+      if (!fnError() && !paramsError() && !error) {
         challenge = { difficulty, params: paramList(), fn: fnNames(), tests };
       }
     }
@@ -869,6 +881,7 @@
 
   function bind() {
     const form = f.form();
+    setUpValidation();
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -884,22 +897,14 @@
 
     form.addEventListener('input', (e) => {
       const t = e.target;
+      // Fields with a problem are re-checked as you type by the Validation Plugin.
       if (t === f.title()) {
         updateCounters();
         findSimilar();
-        if (t.getAttribute('aria-invalid') === 'true' && t.value.trim().length >= LIMITS.titleMin) setError('title-error', t, '');
       } else if (t === f.body()) {
         updateCounters();
-        if (t.getAttribute('aria-invalid') === 'true' && t.value.trim().length >= LIMITS.bodyMin) {
-          setError('body-error', t, '');
-          $('#md-editor').classList.remove('invalid');
-        }
       } else if (t === f.fn() || t === f.params()) {
         updateFnNames();
-        if (t.getAttribute('aria-invalid') === 'true') {
-          if (t === f.fn()) setError('fn-error', t, fnError());
-          else setError('params-error', t, paramsError());
-        }
       } else if (t.closest('.test-row')) {
         t.removeAttribute('aria-invalid');
       }

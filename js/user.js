@@ -130,6 +130,21 @@
       '</div>' +
       '<div id="tab-panel" role="tabpanel" aria-labelledby="tab-' + tab + '" tabindex="0"></div>';
 
+    const form = $('#profile-form');
+    if (form) {
+      // Checked by the jQuery Validation Plugin (see js/validation.js). Pictures are
+      // checked as soon as they're chosen, before they're resized (onImagePicked).
+      F.validation.validate(form, {
+        rules: {
+          avatar: { imageFile: 20 },
+          'banner-file': { imageFile: 20 },
+          bio: { maxlength: 160 },
+        },
+        messages: { bio: 'Keep your bio to 160 characters or fewer.' },
+        fields: { avatar: { message: '#pf-media-error' }, 'banner-file': { message: '#pf-media-error' } },
+        submitHandler: saveProfile,
+      });
+    }
     renderTab(user.username, own);
   }
 
@@ -142,24 +157,25 @@
         '<span class="banner-swatch" data-banner="' + id + '" style="--h:' + hue + '">' +
           (id === 'custom' && m.banner ? '<img src="' + esc(ui.imageUrl(m.banner)) + '" alt="">' : '') + '</span>' +
         '<span class="banner-name">' + BANNER_LABELS[id] + '</span></label>';
-    const file = (id, label, hint) =>
+    const file = (id, name, label, hint) =>
       '<label class="btn btn-secondary btn-sm file-btn">' + icon('upload') + '<span data-file-label>' + label + '</span>' +
-        '<input type="file" id="' + id + '" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="' + hint + '"></label>';
+        '<input type="file" id="' + id + '" name="' + name + '" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="' + hint + '"></label>';
     return '<form class="profile-form" id="profile-form" novalidate' + (editingProfile ? '' : ' hidden') + '>' +
       '<div class="field"><span class="label">Profile picture</span>' +
         '<div class="media-row"><span id="pf-avatar-preview">' + face(user.username, m.avatar, 'md') + '</span>' +
-          file('pf-avatar', m.avatar ? 'Change picture' : 'Upload a picture', 'pf-avatar-hint') +
+          file('pf-avatar', 'avatar', m.avatar ? 'Change picture' : 'Upload a picture', 'pf-avatar-hint') +
           '<button type="button" class="btn btn-ghost btn-sm" data-remove-avatar' + (m.avatar ? '' : ' hidden') + '>' + icon('trash') + 'Remove</button>' +
         '</div>' +
         '<p class="hint" id="pf-avatar-hint">It’s cropped to a square. Without a picture, your initials are shown.</p></div>' +
       '<fieldset class="field"><legend class="label">Banner</legend>' +
         '<div class="banner-options">' + ['auto'].concat(db.bannerPresets, 'custom').map(option).join('') + '</div>' +
-        '<div class="media-row">' + file('pf-banner', 'Upload a banner', 'pf-banner-hint') + '</div>' +
+        '<div class="media-row">' + file('pf-banner', 'banner-file', 'Upload a banner', 'pf-banner-hint') + '</div>' +
         '<p class="hint" id="pf-banner-hint">Wide images work best (about 3 : 1). The bottom fades into the page.</p></fieldset>' +
       '<p class="error-text" id="pf-media-error" role="alert"></p>' +
       '<div class="field"><div class="label-row"><label class="label" for="pf-bio">Bio</label><span class="counter" id="pf-count" aria-hidden="true">' + (user.bio || '').length + ' / 160</span></div>' +
-        '<textarea class="textarea" id="pf-bio" maxlength="160" rows="3" placeholder="e.g. Second-year CS student. Into Python and game dev.">' + esc(user.bio || '') + '</textarea></div>' +
-      '<div class="field"><label class="label" for="pf-role">I am a…</label><select class="select" id="pf-role">' +
+        '<textarea class="textarea" id="pf-bio" name="bio" maxlength="160" rows="3" aria-describedby="pf-bio-error" placeholder="e.g. Second-year CS student. Into Python and game dev.">' + esc(user.bio || '') + '</textarea>' +
+        '<p class="error-text" id="pf-bio-error"></p></div>' +
+      '<div class="field"><label class="label" for="pf-role">I am a…</label><select class="select" id="pf-role" name="role">' +
         taxonomy.roles.map((r) => '<option value="' + r.id + '"' + (r.id === user.role ? ' selected' : '') + '>' + esc(r.label) + '</option>').join('') +
       '</select></div>' +
       '<div class="form-actions" style="margin-top:14px"><button type="button" class="btn btn-ghost" data-cancel-profile>Cancel</button><button type="submit" class="btn btn-primary">Save profile</button></div>' +
@@ -328,6 +344,10 @@
     const me = auth.current();
     const file = input.files && input.files[0];
     if (!me || !file || !draft) return;
+    if (!F.validation.check(input)) { // not a picture, or too big
+      input.value = '';
+      return;
+    }
     const err = $('#pf-media-error');
     err.textContent = '';
     const label = input.closest('label');
@@ -431,9 +451,8 @@
     }
   });
 
-  root.addEventListener('submit', (e) => {
-    if (e.target.id !== 'profile-form') return;
-    e.preventDefault();
+  /* Called by the jQuery Validation Plugin once the form's rules pass. */
+  function saveProfile() {
     const me = auth.current();
     if (!me) return;
     const m = draft || mediaOf(me);
@@ -459,8 +478,9 @@
     render();
     ui.renderUserArea();
     $('[data-edit-profile]').focus();
+    ui.highlight($('.profile-head')); // jQuery UI's highlight effect shows what changed
     ui.toast('Profile saved', { type: 'success' });
-  });
+  }
 
   const refresh = () => {
     editingProfile = false;

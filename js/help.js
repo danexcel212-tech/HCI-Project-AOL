@@ -51,13 +51,6 @@
 
   /* ---------------------------------------------------------------- contact form */
 
-  function fieldError(id, msg) {
-    const input = $('#' + id);
-    const err = $('#' + id + '-error');
-    if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-    if (err) err.innerHTML = msg ? icon('alert-circle') + '<span>' + esc(msg) + '</span>' : '';
-  }
-
   function renderContact() {
     const root = $('#contact-root');
     const me = auth.current();
@@ -81,64 +74,66 @@
             '<button type="button" class="link-btn" data-login>Log in</button> first if you’d like an answer.</span></p>' +
             '<div class="field-row">' +
               '<div class="field"><label class="label" for="ct-name">Your name</label>' +
-                '<input class="input" id="ct-name" autocomplete="name" maxlength="60" aria-describedby="ct-name-error" value="' + esc(values.name) + '">' +
+                '<input class="input" id="ct-name" name="name" autocomplete="name" maxlength="60" aria-describedby="ct-name-error" value="' + esc(values.name) + '">' +
                 '<p class="error-text" id="ct-name-error"></p></div>' +
               '<div class="field"><label class="label" for="ct-email">Email</label>' +
-                '<input class="input" id="ct-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="ct-email-error" value="' + esc(values.email) + '">' +
+                '<input class="input" id="ct-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="ct-email-error" value="' + esc(values.email) + '">' +
                 '<p class="error-text" id="ct-email-error"></p></div>' +
             '</div>') +
         '<div class="field"><label class="label" for="ct-topic">What’s it about?</label>' +
-          '<select class="select" id="ct-topic" aria-describedby="ct-topic-error"><option value="">Choose a topic…</option>' +
+          '<select class="select" id="ct-topic" name="topic" aria-describedby="ct-topic-error"><option value="">Choose a topic…</option>' +
             taxonomy.messageTopics.map((t) => '<option value="' + t.id + '"' + (t.id === values.topic ? ' selected' : '') + '>' + esc(t.label) + '</option>').join('') +
           '</select><p class="error-text" id="ct-topic-error"></p></div>' +
         '<div class="field"><div class="label-row"><label class="label" for="ct-body">Message</label><span class="counter" id="ct-count" aria-hidden="true">' + values.body.length + ' / ' + MAX.toLocaleString('en') + '</span></div>' +
-          '<textarea class="textarea" id="ct-body" rows="6" maxlength="' + MAX + '" aria-describedby="ct-body-hint ct-body-error" placeholder="Tell us what happened, or what you’d like to know">' + esc(values.body) + '</textarea>' +
+          '<textarea class="textarea" id="ct-body" name="body" rows="6" maxlength="' + MAX + '" aria-describedby="ct-body-hint ct-body-error" placeholder="Tell us what happened, or what you’d like to know">' + esc(values.body) + '</textarea>' +
           '<p class="hint" id="ct-body-hint">For an appeal, include a link to the post or comment.</p>' +
           '<p class="error-text" id="ct-body-error"></p></div>' +
         '<div class="form-actions" style="margin-top:16px"><button type="submit" class="btn btn-primary">' + icon('send') + 'Send message</button></div>' +
       '</form>';
+
+    // Checked by the jQuery Validation Plugin (see js/validation.js), with the same
+    // rules core.js applies when the message is saved.
+    F.validation.validate($('#contact-form'), {
+      rules: {
+        name: { required: true, normalizer: F.validation.trim },
+        email: { required: true, email: true },
+        topic: { required: true },
+        body: { required: true, normalizer: F.validation.trim, minlength: 10, maxlength: MAX },
+      },
+      messages: {
+        name: { required: 'Enter your name.' },
+        email: { required: 'Enter your email address.' },
+        topic: 'Choose what your message is about.',
+        body: {
+          required: 'Write your message.',
+          minlength: 'Write a little more, so we know how to help (at least 10 characters).',
+          maxlength: 'Messages can be at most 2,000 characters.',
+        },
+      },
+      submitHandler: send,
+    });
   }
 
-  document.addEventListener('submit', (e) => {
-    if (e.target.id !== 'contact-form') return;
-    e.preventDefault();
+  function send(form) {
     const me = auth.current();
-    const data = {
+    const res = db.sendMessage({
       name: me ? '' : $('#ct-name').value,
       email: me ? '' : $('#ct-email').value,
       topic: $('#ct-topic').value,
       body: $('#ct-body').value,
-    };
-    const res = db.sendMessage(data);
-    ['ct-name', 'ct-email', 'ct-topic', 'ct-body'].forEach((id) => fieldError(id, ''));
+    });
     if (!res.ok) {
-      const map = { name: 'ct-name', email: 'ct-email', topic: 'ct-topic', body: 'ct-body' };
-      let first = null;
-      Object.keys(res.errors).forEach((k) => {
-        fieldError(map[k], res.errors[k]);
-        if (!first) first = map[k];
-      });
-      // Focus the first field with a problem, in the order they appear.
-      const order = ['ct-name', 'ct-email', 'ct-topic', 'ct-body'].filter((id) => Object.keys(res.errors).some((k) => map[k] === id));
-      const target = $('#' + (order[0] || first));
-      if (target) target.focus();
+      F.validation.showServerErrors(form, res.errors); // same field names as the form
       return;
     }
     sent = res.message;
     renderContact();
     renderMine();
     $('.contact-sent').focus();
-  });
+  }
 
   document.addEventListener('input', (e) => {
     if (e.target.id === 'ct-body') $('#ct-count').textContent = e.target.value.length + ' / ' + MAX.toLocaleString('en');
-    if (/^ct-/.test(e.target.id) && e.target.getAttribute('aria-invalid') === 'true' && e.target.value.trim()) fieldError(e.target.id, '');
-  });
-  document.addEventListener('change', (e) => {
-    if (e.target.id === 'ct-topic' && e.target.value) fieldError('ct-topic', '');
-  });
-  document.addEventListener('focusout', (e) => {
-    if (e.target.id === 'ct-email' && e.target.value) fieldError('ct-email', auth.emailError(e.target.value));
   });
 
   document.addEventListener('click', (e) => {
@@ -170,7 +165,7 @@
       '<div class="section-head"><h2 class="section-title" id="your-messages-title">Your messages</h2><span class="muted">' + util.plural(list.length, 'message') + '</span></div>' +
       '<ul class="message-list" role="list">' + list.map((m) => {
         const topic = taxonomy.messageTopic(m.topic);
-        return '<li class="card message-card">' +
+        return '<li class="card message-card" data-message="' + esc(m.id) + '">' +
           '<div class="message-head"><span class="pill pill-lang">' + esc(topic ? topic.label : m.topic) + '</span>' +
             '<span class="status-chip is-' + esc(m.status) + '">' + esc(STATUS[m.status] || m.status) + '</span>' +
             '<span class="muted">' + ui.timeHtml(m.at) + '</span></div>' +
@@ -186,9 +181,18 @@
 
   renderContact();
   renderMine();
+  // The "Findit team replied" notification links here: show the message with the newest reply.
   if (location.hash === '#your-messages') {
     const el = $('#your-messages');
-    if (el) setTimeout(() => el.scrollIntoView(), 0);
+    const lastReply = (m) => Math.max(0, ...(m.replies || []).map((r) => r.at));
+    const replied = db.myMessages().filter(lastReply).sort((a, b) => lastReply(b) - lastReply(a))[0];
+    const card = replied && $('[data-message="' + CSS.escape(replied.id) + '"]');
+    if (el) {
+      setTimeout(() => {
+        (card || el).scrollIntoView({ block: card ? 'center' : 'start' });
+        if (card) ui.highlight(card); // jQuery UI's highlight effect
+      }, 0);
+    }
   }
 
   const refresh = () => {

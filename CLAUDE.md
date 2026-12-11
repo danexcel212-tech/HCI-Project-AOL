@@ -6,7 +6,7 @@ A forum for CS students and educators (BINUS HCI group project): Help Needed que
 
 ## Hard rules
 
-- **No backend, no frameworks, no bundler.** Don't add npm packages to the site. The only third-party code the site loads is `js/vendor/marked.umd.js` and Pyodide from jsDelivr (for Python).
+- **No backend, no frameworks, no bundler.** Don't add npm packages to the site. The only third-party code the site loads is what the course's frontend checklist names, kept in `js/vendor/`: jQuery 4.1.0, the jQuery Validation Plugin 1.22.1, a jQuery UI 1.14.2 effects-only build (`jquery-ui.effects.js`), plus `marked.umd.js`, and Pyodide from jsDelivr (for Python).
 - **Never edit the generated HTML pages** (`index.html`, `post.html`, `submit.html`, `user.html`, `guidelines.html`, `sandbox.html`, `help.html`, `settings.html`, `admin.html`, `landing_page.html`). They come from `tools/build-pages.js`. A hook blocks direct edits, and editing the generator regenerates them. See the `site-shell` skill.
 - **Everything must work in both themes (dark default, light), on phone (390 px) to desktop, by keyboard, with a screen reader, and with `prefers-reduced-motion`.** The axe audit must stay at zero violations.
 - **Must keep working from `file://`**: no ES modules, no `fetch()` of local files, no absolute `/` URLs.
@@ -20,7 +20,8 @@ A forum for CS students and educators (BINUS HCI group project): Help Needed que
 |---|---|
 | `js/data.js` | Seed "database": categories, languages, roles, award tracks, users (some with a `staff` role), posts, comments, challenges. Merged with local data at runtime, never written to storage, so edits reach every visitor. |
 | `js/core.js` | No DOM. `util`, `events`, `store` (localStorage), `taxonomy`, `db` (posts, comments, votes, notifications, media, awards; moderation: staff roles, reports, removals, sanctions, activity log, blocks, saved-posts privacy, contact messages, announcement, pinned post, insights), `search`, `auth` (accounts, switching, bans). |
-| `js/ui.js` | Shared UI: `initShell({ page })`, header, nav, theme, auth dialog, menus and popup menus, notifications panel, toasts, announcement/suspension banners, award toasts, post cards, avatars, staff badges, `icon()`. |
+| `js/validation.js` | Form validation with the jQuery Validation Plugin: `validation.validate(form, { rules, messages, fields, submitHandler })` shows messages in Findit's style; shared methods (`usernameOk`, `emailFree`, `strongPassword`, `imageFile`, and Findit's `email`). |
+| `js/ui.js` | Shared UI: `initShell({ page })`, header, nav, theme, auth dialog, menus and popup menus, notifications panel, toasts, announcement/suspension banners, award toasts, post cards, avatars, staff badges, `icon()`, `highlight()` (jQuery UI's highlight effect). |
 | `js/moderation.js` | Shared moderation UI (post, user, settings, admin pages): the ⋯ menus on posts and comments, report dialog, blocking, the staff's remove and moderate dialogs. |
 | `js/markdown.js` | Safe Markdown (marked + sanitising) and syntax highlighting; code-block actions (Copy, Run, Sandbox). |
 | `js/editor.js` | Code editor (a real textarea with a highlighted layer) + Markdown keys (Tab indents, lists continue, Esc then Tab leaves). |
@@ -38,10 +39,11 @@ A forum for CS students and educators (BINUS HCI group project): Help Needed que
 - **Storage**: only through `F.store` (`get`, `set`, `setStrict`, `update`, `remove`). Keys are prefixed `findit.v1.` automatically. Use `setStrict` when a failed write (quota) must be reported, e.g. uploaded images. Other tabs are kept in sync via the `storage` event → `events.emit(...)`.
 - **Events**: `F.events.on/emit` with `posts`, `comments`, `votes`, `saved`, `solves`, `auth`, `profile`, `notifications`, `moderation`, `messages`, `site`, `blocks`, `external-change`, `storage-error`. Re-render from events instead of reaching into other pages' code.
 - **State in the URL** where it should be shareable (home filters, `post.html?id=`, `user.html?u=`, sandbox code in `#lang=&code=`).
+- **Forms**: every form a member fills in validates with the jQuery Validation Plugin through `F.validation.validate` (see `js/validation.js`). Give each field a `name`, put its message in `<p class="error-text" id="<field id>-error">` (linked with `aria-describedby`), and keep core.js checking the same things. Inside page scripts `$` is the local `querySelector` helper, so call jQuery as `jQuery(...)`.
 - **HTML from strings**: always escape user text with `util.esc`. User Markdown only through `F.md.render`. Never put user data in `innerHTML` unescaped (`flow-submit` has XSS tests).
 - **Icons**: `ui.icon('name')`. Small UI icons are CSS masks (`.i.i-name` in section 3 of `main.css`). Navigation, category and bell icons are two-tone SVG "brand icons" (`BRAND_ICONS` in `tools/build-pages.js`, `<use href="#bi-name">`). `icon()` picks the right kind automatically. Icon spans are `span.i`, so style a component's own spans with child combinators (`.x > span`), or you'll hit the icon too.
 - **CSS**: use the tokens (`--surface`, `--text-2`, `--accent-text`, `--c-help`…) defined for both themes in section 1; never hard-code a colour that only works in one theme. Breakpoints: 1359, 1199 (aside folds into a sheet), 799 (phone: sidebar becomes a drawer), 380.
-- **Motion**: short (≤ 250 ms), and none under `prefers-reduced-motion` (CSS media query; in JS `matchMedia('(prefers-reduced-motion: reduce)')`, as `reducedMotion()` in ui.js does).
+- **Motion**: short (≤ 250 ms), and none under `prefers-reduced-motion` (CSS media query; in JS `matchMedia('(prefers-reduced-motion: reduce)')`, as `reducedMotion()` in ui.js does; ui.js also sets `jQuery.fx.off` to match, which turns jQuery UI effects off).
 
 ## UI writing style
 

@@ -72,16 +72,21 @@ const BRAND = `<a class="brand" href="index.html">${LOGO}<span class="brand-name
 // Runs before first paint: applies the saved theme and login state so nothing flashes or shifts.
 const BOOT = `(function(){var d=document.documentElement;try{var g=function(k){return JSON.parse(localStorage.getItem('findit.v1.'+k))};if(g('theme')==='light'){d.setAttribute('data-theme','light');document.querySelector('meta[name="theme-color"]').content='#f3f5f9'}var s=g('session');if(s&&s.username)d.setAttribute('data-auth','in');if(g('heroHidden')||/[?&](q|cat|lang|tag|saved)=/.test(location.search))d.setAttribute('data-hero','off')}catch(e){}})();`;
 
+// jQuery, the jQuery Validation Plugin and jQuery UI's effects come first on every page:
+// the sign-in dialog, which every page has, validates its forms with the plugin.
+// validation.js (Findit's rules and error display for the plugin) loads before ui.js.
+const JQUERY = ['vendor/jquery.min', 'vendor/jquery.validate.min', 'vendor/jquery-ui.effects'];
+
 const SCRIPTS = {
-  home: ['data', 'core', 'ui', 'home'],
-  post: ['vendor/marked.umd', 'data', 'core', 'markdown', 'editor', 'runner', 'ui', 'moderation', 'post'],
-  submit: ['vendor/marked.umd', 'data', 'core', 'markdown', 'editor', 'runner', 'ui', 'submit'],
-  user: ['data', 'core', 'ui', 'moderation', 'user'],
-  guidelines: ['data', 'core', 'ui'],
-  sandbox: ['data', 'core', 'markdown', 'editor', 'runner', 'ui', 'sandbox'],
-  help: ['data', 'core', 'ui', 'help'],
-  settings: ['data', 'core', 'ui', 'moderation', 'settings'],
-  admin: ['data', 'core', 'ui', 'moderation', 'admin'],
+  home: [...JQUERY, 'data', 'core', 'validation', 'ui', 'home'],
+  post: [...JQUERY, 'vendor/marked.umd', 'data', 'core', 'markdown', 'editor', 'runner', 'validation', 'ui', 'moderation', 'post'],
+  submit: [...JQUERY, 'vendor/marked.umd', 'data', 'core', 'markdown', 'editor', 'runner', 'validation', 'ui', 'submit'],
+  user: [...JQUERY, 'data', 'core', 'validation', 'ui', 'moderation', 'user'],
+  guidelines: [...JQUERY, 'data', 'core', 'validation', 'ui'],
+  sandbox: [...JQUERY, 'data', 'core', 'markdown', 'editor', 'runner', 'validation', 'ui', 'sandbox'],
+  help: [...JQUERY, 'data', 'core', 'validation', 'ui', 'help'],
+  settings: [...JQUERY, 'data', 'core', 'validation', 'ui', 'moderation', 'settings'],
+  admin: [...JQUERY, 'data', 'core', 'validation', 'ui', 'moderation', 'admin'],
 };
 
 function head({ page, title, description }) {

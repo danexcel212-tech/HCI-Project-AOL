@@ -1496,8 +1496,8 @@ dialog.sheet { width: min(520px, calc(100vw - 24px)); }
 .accepted-label { display: inline-flex; align-items: center; gap: 5px; color: var(--success-text); font-weight: 700; font-size: 12.5px; }
 .accepted-label .i { width: 15px; height: 15px; }
 .comment.is-deleted .comment-body { color: var(--text-3); font-style: italic; }
-.comment.is-highlighted > .comment-main { animation: flash 1.6s ease-out; border-radius: var(--radius); }
-@keyframes flash { 0%, 30% { background: var(--accent-soft); } 100% { background: transparent; } }
+/* A linked or new comment flashes with jQuery UI's highlight effect (ui.highlight in ui.js). */
+.comment > .comment-main { border-radius: var(--radius); }
 .replies { grid-column: 1 / -1; margin: 2px 0 0 15px; padding-left: 16px; border-left: 2px solid var(--border); }
 .replies:hover { border-left-color: var(--border-strong); }
 .collapse-btn { width: 26px !important; padding: 0 !important; }

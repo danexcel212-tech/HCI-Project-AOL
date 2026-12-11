@@ -139,6 +139,10 @@ async function menuItem(page, label) {
   await page.click('#contact-form [type="submit"]');
   check(await page.evaluate(() => document.activeElement.id) === 'ct-topic', 'errors focus the first problem');
   check(await page.getAttribute('#ct-body', 'aria-invalid') === 'true', 'an empty message is flagged');
+  check(/Write your message/.test(await page.textContent('#ct-body-error')), 'with a message under the field (jQuery Validation Plugin)', await page.textContent('#ct-body-error'));
+  await page.fill('#ct-body', 'Too short');
+  await page.waitForTimeout(50);
+  check(/at least 10 characters/.test(await page.textContent('#ct-body-error')), 'the message updates as you type', await page.textContent('#ct-body-error'));
   await page.selectOption('#ct-topic', 'appeal');
   await page.fill('#ct-body', 'Hello <b>team</b>, I’d like to appeal a decision on my post.');
   await page.click('#contact-form [type="submit"]');
