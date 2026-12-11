@@ -458,11 +458,11 @@
    * New passwords can be copied while hidden (`copy`: also a Copy button), since you
    * may want to paste one into the confirm box or a password manager.
    */
-  function pwField(id, label, autocomplete, extra, { copy = false } = {}) {
+  function pwField(id, name, label, autocomplete, extra, { copy = false } = {}) {
     const isNew = autocomplete === 'new-password';
     return '<label class="label" for="' + id + '">' + label + '</label>' +
       '<div class="input-wrap' + (copy ? ' has-copy' : '') + '">' +
-        '<input class="input" id="' + id + '" type="password" autocomplete="' + autocomplete + '" required' + (isNew ? ' data-copyable' : '') + (extra || '') + '>' +
+        '<input class="input" id="' + id + '" name="' + name + '" type="password" autocomplete="' + autocomplete + '" required' + (isNew ? ' data-copyable' : '') + (extra || '') + '>' +
         (copy ? '<button type="button" class="btn-icon sm input-action input-copy" data-copy-pw="' + id + '" aria-label="Copy password" title="Copy password">' + icon('copy') + '</button>' : '') +
         '<button type="button" class="btn-icon sm input-action" data-toggle-pw="' + id + '" aria-label="Show password" aria-pressed="false">' + icon('eye') + '</button>' +
       '</div>';
@@ -494,7 +494,7 @@
         '<form class="auth-form" data-view="login" novalidate>' +
           '<div class="field"><label class="label" for="login-id">Email or username</label>' +
             '<input class="input" id="login-id" name="identifier" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>' +
-          '<div class="field">' + pwField('login-pw', 'Password', 'current-password') + '</div>' +
+          '<div class="field">' + pwField('login-pw', 'password', 'Password', 'current-password') + '</div>' +
           '<div class="forgot-row"><button type="button" class="link-btn" data-auth-view="forgot">Forgot password?</button></div>' +
           '<p class="error-text" id="login-error" role="alert"></p>' +
           '<button class="btn btn-primary btn-lg btn-block" type="submit">Log in</button>' +
@@ -504,14 +504,14 @@
         // ---- Sign up
         '<form class="auth-form" data-view="signup" novalidate hidden>' +
           '<div class="field"><label class="label" for="su-username">Username</label>' +
-            '<input class="input" id="su-username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required aria-describedby="su-username-msg">' +
+            '<input class="input" id="su-username" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required aria-describedby="su-username-msg">' +
             '<p class="hint" id="su-username-msg">3–20 characters: letters, numbers, _ and .</p></div>' +
           '<div class="field"><label class="label" for="su-email">Email</label>' +
-            '<input class="input" id="su-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-describedby="su-email-error">' +
+            '<input class="input" id="su-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-describedby="su-email-error">' +
             '<p class="error-text" id="su-email-error"></p></div>' +
           '<fieldset class="field"><legend class="label">I am a…</legend><div class="role-options">' + roles + '</div></fieldset>' +
-          '<div class="field">' + pwField('su-pw', 'Password', 'new-password', ' aria-describedby="su-rules"', { copy: true }) + rulesList('su-rules') + '</div>' +
-          '<div class="field">' + pwField('su-pw2', 'Confirm password', 'new-password', ' aria-describedby="su-match"') + '<p id="su-match" class="hint" aria-live="polite"></p></div>' +
+          '<div class="field">' + pwField('su-pw', 'password', 'Password', 'new-password', ' aria-describedby="su-rules"', { copy: true }) + rulesList('su-rules') + '</div>' +
+          '<div class="field">' + pwField('su-pw2', 'confirm', 'Confirm password', 'new-password', ' aria-describedby="su-match"') + '<p id="su-match" class="hint" aria-live="polite"></p></div>' +
           '<p class="error-text" id="signup-error" role="alert"></p>' +
           '<button class="btn btn-primary btn-lg btn-block" type="submit">Create account</button>' +
           '<p class="legal">By signing up you agree to the <a href="guidelines.html">community guidelines</a>. Your account is stored only in this browser.</p>' +
@@ -522,12 +522,12 @@
         '<form class="auth-form" data-view="forgot" novalidate hidden>' +
           '<p class="notice">' + icon('info') + '<span>Findit has no email server in this demo, so confirm your email <em>and</em> username to choose a new password.</span></p>' +
           '<div class="field" style="margin-top:16px"><label class="label" for="fp-email">Email</label>' +
-            '<input class="input" id="fp-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-describedby="fp-email-error">' +
+            '<input class="input" id="fp-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-describedby="fp-email-error">' +
             '<p class="error-text" id="fp-email-error"></p></div>' +
           '<div class="field"><label class="label" for="fp-username">Username</label>' +
-            '<input class="input" id="fp-username" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>' +
-          '<div class="field">' + pwField('fp-pw', 'New password', 'new-password', ' aria-describedby="fp-rules"', { copy: true }) + rulesList('fp-rules') + '</div>' +
-          '<div class="field">' + pwField('fp-pw2', 'Confirm new password', 'new-password', ' aria-describedby="fp-match"') + '<p id="fp-match" class="hint" aria-live="polite"></p></div>' +
+            '<input class="input" id="fp-username" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>' +
+          '<div class="field">' + pwField('fp-pw', 'password', 'New password', 'new-password', ' aria-describedby="fp-rules"', { copy: true }) + rulesList('fp-rules') + '</div>' +
+          '<div class="field">' + pwField('fp-pw2', 'confirm', 'Confirm new password', 'new-password', ' aria-describedby="fp-match"') + '<p id="fp-match" class="hint" aria-live="polite"></p></div>' +
           '<p class="error-text" id="forgot-error" role="alert"></p>' +
           '<button class="btn btn-primary btn-lg btn-block" type="submit">Reset password and log in</button>' +
           '<p class="auth-switch"><button type="button" class="link-btn" data-auth-view="login">' + icon('arrow-left') + ' Back to log in</button></p>' +
@@ -601,11 +601,6 @@
       b._timer = setTimeout(() => { b.innerHTML = icon('copy'); b.classList.remove('is-done'); }, 1600);
     });
 
-    const setError = (input, errorEl, msg) => {
-      input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-      if (errorEl) errorEl.innerHTML = msg ? icon('alert-circle') + '<span>' + esc(msg) + '</span>' : '';
-    };
-
     // Live password rules (visible before typing)
     const updateRules = (input, listId) => {
       const touched = input.dataset.touched === '1';
@@ -618,191 +613,145 @@
       });
     };
 
-    // Live confirmation match
-    const updateMatch = (pw, pw2, msgEl, force) => {
-      const a = pw.value;
-      const b = pw2.value;
-      if (!b) { msgEl.className = 'hint'; msgEl.textContent = ''; pw2.removeAttribute('aria-invalid'); return true; }
-      if (a === b) {
-        msgEl.className = 'success-text';
-        msgEl.innerHTML = icon('check-circle') + 'Passwords match';
-        pw2.setAttribute('aria-invalid', 'false');
-        return true;
-      }
-      if (force || !a.startsWith(b) || b.length >= a.length) {
-        msgEl.className = 'error-text';
-        msgEl.innerHTML = icon('alert-circle') + "<span>Passwords don't match. Tap the eye icon to check what you typed.</span>";
-        pw2.setAttribute('aria-invalid', 'true');
-        return false;
-      }
-      msgEl.className = 'hint';
-      msgEl.textContent = 'Keep typing…';
-      return false;
+    /* The three forms are checked by the jQuery Validation Plugin: each one's rules and
+       messages are below, and js/validation.js shows the messages. core.js checks again. */
+    const V = F.validation;
+    const PW_MISMATCH = "Passwords don't match. Tap the eye icon to check what you typed.";
+    const USERNAME_HINT = '3–20 characters: letters, numbers, _ and .';
+    // While you type the confirmation, a correct start says "Keep typing…" instead of an error.
+    const keepTyping = (pw) => (el) => {
+      if (!el.value) return '';
+      return pw.value.startsWith(el.value) && el.value.length < pw.value.length ? 'Keep typing…' : null;
     };
-
-    // ---- Sign up wiring
-    const su = $('form[data-view="signup"]', d);
-    const suUser = $('#su-username', su);
-    const suUserMsg = $('#su-username-msg', su);
-    const suEmail = $('#su-email', su);
-    const suPw = $('#su-pw', su);
-    const suPw2 = $('#su-pw2', su);
-    const suMatch = $('#su-match', su);
-
-    const checkUsername = () => {
-      const v = suUser.value.trim();
-      if (!v) {
-        suUserMsg.className = 'hint';
-        suUserMsg.textContent = '3–20 characters: letters, numbers, _ and .';
-        suUser.removeAttribute('aria-invalid');
-        return false;
-      }
-      const err = auth.usernameError(v);
-      if (err) {
-        suUserMsg.className = 'error-text';
-        suUserMsg.innerHTML = icon('alert-circle') + '<span>' + esc(err) + '</span>';
-        suUser.setAttribute('aria-invalid', 'true');
-        return false;
-      }
-      suUserMsg.className = 'success-text';
-      suUserMsg.innerHTML = icon('check-circle') + '@' + esc(v.toLowerCase()) + ' is available';
-      suUser.setAttribute('aria-invalid', 'false');
-      return true;
-    };
-    suUser.addEventListener('input', util.debounce(checkUsername, 200));
-    suEmail.addEventListener('blur', () => { if (suEmail.value) setError(suEmail, $('#su-email-error', su), auth.emailError(suEmail.value)); });
-    suEmail.addEventListener('input', () => {
-      if (suEmail.getAttribute('aria-invalid') === 'true') setError(suEmail, $('#su-email-error', su), auth.emailError(suEmail.value));
+    const passwordRules = (listId) => ({
+      message: false, // the rules list under the field says what's missing
+      onCheck: (el) => { el.dataset.touched = '1'; updateRules(el, listId); },
     });
-    suPw.addEventListener('input', () => { updateRules(suPw, 'su-rules'); updateMatch(suPw, suPw2, suMatch); });
-    suPw.addEventListener('blur', () => { suPw.dataset.touched = '1'; updateRules(suPw, 'su-rules'); });
-    suPw2.addEventListener('input', () => updateMatch(suPw, suPw2, suMatch));
-    suPw2.addEventListener('blur', () => updateMatch(suPw, suPw2, suMatch, true));
+    const busy = (form, on) => {
+      const btn = $('button[type="submit"]', form);
+      if (on) btn.setAttribute('aria-busy', 'true');
+      else btn.removeAttribute('aria-busy');
+    };
+    const formError = (box, msg) => { box.innerHTML = icon('alert-circle') + '<span>' + esc(msg) + '</span>'; };
+    // Typing a new password re-checks the rules list and the confirmation.
+    const watchPassword = (pw, pw2, listId) => {
+      pw.addEventListener('input', () => {
+        updateRules(pw, listId);
+        if (pw2.value) V.check(pw2, { whileTyping: true });
+      });
+      pw.addEventListener('blur', () => { pw.dataset.touched = '1'; updateRules(pw, listId); });
+    };
 
-    su.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    // ---- Sign up
+    const su = $('form[data-view="signup"]', d);
+    const suPw = $('#su-pw', su);
+    V.validate(su, {
+      rules: {
+        username: { required: true, usernameOk: true },
+        email: { required: true, email: true, emailFree: true },
+        password: { required: true, strongPassword: true },
+        confirm: { required: true, equalTo: '#su-pw' },
+      },
+      messages: {
+        username: { required: 'Choose a username.' },
+        email: { required: 'Enter your email address.' },
+        confirm: { required: 'Type your password again to confirm it.', equalTo: PW_MISMATCH },
+      },
+      fields: {
+        // Checked as you type, so you know straight away whether a name is free.
+        username: {
+          message: '#su-username-msg', hint: USERNAME_HINT, live: 200,
+          whileTyping: (el) => (el.value.trim() ? null : USERNAME_HINT),
+          success: (el) => '@' + el.value.trim().toLowerCase() + ' is available',
+        },
+        password: passwordRules('su-rules'),
+        confirm: { message: '#su-match', hint: '', live: true, whileTyping: keepTyping(suPw), success: () => 'Passwords match' },
+      },
+      submitHandler: () => signUp(),
+    });
+    watchPassword(suPw, $('#su-pw2', su), 'su-rules');
+
+    async function signUp() {
       const errBox = $('#signup-error', su);
       errBox.textContent = '';
-      suPw.dataset.touched = '1';
-      updateRules(suPw, 'su-rules');
-      const userOk = checkUsername() && !!suUser.value.trim();
-      if (!suUser.value.trim()) {
-        suUserMsg.className = 'error-text';
-        suUserMsg.innerHTML = icon('alert-circle') + '<span>Choose a username.</span>';
-        suUser.setAttribute('aria-invalid', 'true');
-      }
-      const emailErr = auth.emailError(suEmail.value) || (auth.emailTaken(suEmail.value) ? 'An account with this email already exists. Log in instead?' : '');
-      setError(suEmail, $('#su-email-error', su), emailErr);
-      const pwOk = auth.passwordOk(suPw.value);
-      suPw.setAttribute('aria-invalid', pwOk ? 'false' : 'true');
-      const matchOk = suPw2.value ? updateMatch(suPw, suPw2, suMatch, true) : false;
-      if (!suPw2.value) {
-        suMatch.className = 'error-text';
-        suMatch.innerHTML = icon('alert-circle') + '<span>Type your password again to confirm it.</span>';
-        suPw2.setAttribute('aria-invalid', 'true');
-      }
-      const firstBad = [[suUser, userOk], [suEmail, !emailErr], [suPw, pwOk], [suPw2, matchOk]].find((x) => !x[1]);
-      if (firstBad) {
-        firstBad[0].focus();
-        return;
-      }
-      const btn = $('button[type="submit"]', su);
-      btn.setAttribute('aria-busy', 'true');
+      busy(su, true);
       const role = ($('input[name="role"]:checked', su) || {}).value;
-      const res = await auth.signup({ username: suUser.value, email: suEmail.value, password: suPw.value, role });
-      btn.removeAttribute('aria-busy');
+      const res = await auth.signup({ username: $('#su-username', su).value, email: $('#su-email', su).value, password: suPw.value, role });
+      busy(su, false);
       if (!res.ok) {
-        const first = Object.values(res.errors)[0];
-        errBox.innerHTML = icon('alert-circle') + '<span>' + esc(first) + '</span>';
+        formError(errBox, Object.values(res.errors)[0]);
         return;
       }
       authSucceeded('Account created. Welcome to Findit, @' + res.user.username + '!');
+    }
+
+    // ---- Log in
+    const li = $('form[data-view="login"]', d);
+    const LOGIN_MISSING = 'Enter your email or username and your password.';
+    V.validate(li, {
+      rules: {
+        identifier: { required: true, normalizer: V.trim },
+        password: { required: true },
+      },
+      messages: { identifier: LOGIN_MISSING, password: LOGIN_MISSING },
+      fields: { identifier: { message: '#login-error' }, password: { message: '#login-error' } },
+      submitHandler: () => logIn(),
     });
 
-    // ---- Log in wiring
-    const li = $('form[data-view="login"]', d);
-    li.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    async function logIn() {
       const id = $('#login-id', li);
       const pw = $('#login-pw', li);
       const err = $('#login-error', li);
       err.textContent = '';
-      id.setAttribute('aria-invalid', id.value.trim() ? 'false' : 'true');
-      pw.setAttribute('aria-invalid', pw.value ? 'false' : 'true');
-      if (!id.value.trim() || !pw.value) {
-        err.innerHTML = icon('alert-circle') + '<span>Enter your email or username and your password.</span>';
-        (id.value.trim() ? pw : id).focus();
-        return;
-      }
-      const btn = $('button[type="submit"]', li);
-      btn.setAttribute('aria-busy', 'true');
+      busy(li, true);
       const res = await auth.login(id.value, pw.value);
-      btn.removeAttribute('aria-busy');
+      busy(li, false);
       if (!res.ok) {
-        err.innerHTML = icon('alert-circle') + '<span>' + esc(res.error) + '</span>';
+        formError(err, res.error);
         pw.setAttribute('aria-invalid', 'true');
         pw.focus();
         pw.select();
         return;
       }
       authSucceeded('Welcome back, @' + res.user.username + '!');
-    });
+    }
 
-    // ---- Forgot password wiring
+    // ---- Forgot password
     const fp = $('form[data-view="forgot"]', d);
-    const fpEmail = $('#fp-email', fp);
-    const fpEmailErr = $('#fp-email-error', fp);
     const fpPw = $('#fp-pw', fp);
-    const fpPw2 = $('#fp-pw2', fp);
-    const fpMatch = $('#fp-match', fp);
-    // Same email check as signing up: red border and a hint once you leave the field.
-    fpEmail.addEventListener('blur', () => { if (fpEmail.value) setError(fpEmail, fpEmailErr, auth.emailError(fpEmail.value)); });
-    fpEmail.addEventListener('input', () => {
-      if (fpEmail.getAttribute('aria-invalid') === 'true') setError(fpEmail, fpEmailErr, auth.emailError(fpEmail.value));
+    V.validate(fp, {
+      rules: {
+        email: { required: true, email: true },
+        username: { required: true, normalizer: V.trim },
+        password: { required: true, strongPassword: true },
+        confirm: { required: true, equalTo: '#fp-pw' },
+      },
+      messages: {
+        email: { required: 'Enter your email address.' },
+        username: 'Enter your username too.',
+        confirm: { required: 'Type the new password again to confirm it.', equalTo: PW_MISMATCH },
+      },
+      fields: {
+        username: { message: '#forgot-error' },
+        password: passwordRules('fp-rules'),
+        confirm: { message: '#fp-match', hint: '', live: true, whileTyping: keepTyping(fpPw), success: () => 'Passwords match' },
+      },
+      submitHandler: () => resetPassword(),
     });
-    fpPw.addEventListener('input', () => { updateRules(fpPw, 'fp-rules'); updateMatch(fpPw, fpPw2, fpMatch); });
-    fpPw.addEventListener('blur', () => { fpPw.dataset.touched = '1'; updateRules(fpPw, 'fp-rules'); });
-    fpPw2.addEventListener('input', () => updateMatch(fpPw, fpPw2, fpMatch));
-    fpPw2.addEventListener('blur', () => updateMatch(fpPw, fpPw2, fpMatch, true));
-    fp.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    watchPassword(fpPw, $('#fp-pw2', fp), 'fp-rules');
+
+    async function resetPassword() {
       const err = $('#forgot-error', fp);
       err.textContent = '';
-      const email = fpEmail;
-      const user = $('#fp-username', fp);
-      fpPw.dataset.touched = '1';
-      updateRules(fpPw, 'fp-rules');
-      const emailErr = auth.emailError(email.value);
-      setError(email, fpEmailErr, emailErr);
-      user.setAttribute('aria-invalid', user.value.trim() ? 'false' : 'true');
-      if (emailErr) {
-        email.focus();
-        return;
-      }
-      if (!user.value.trim()) {
-        err.innerHTML = icon('alert-circle') + '<span>Enter your username too.</span>';
-        user.focus();
-        return;
-      }
-      if (!auth.passwordOk(fpPw.value)) { fpPw.focus(); return; }
-      if (!updateMatch(fpPw, fpPw2, fpMatch, true) || !fpPw2.value) {
-        if (!fpPw2.value) {
-          fpMatch.className = 'error-text';
-          fpMatch.innerHTML = icon('alert-circle') + '<span>Type the new password again to confirm it.</span>';
-        }
-        fpPw2.focus();
-        return;
-      }
-      const btn = $('button[type="submit"]', fp);
-      btn.setAttribute('aria-busy', 'true');
-      const res = await auth.resetPassword({ email: email.value, username: user.value, password: fpPw.value });
-      btn.removeAttribute('aria-busy');
+      busy(fp, true);
+      const res = await auth.resetPassword({ email: $('#fp-email', fp).value, username: $('#fp-username', fp).value, password: fpPw.value });
+      busy(fp, false);
       if (!res.ok) {
-        err.innerHTML = icon('alert-circle') + '<span>' + esc(res.error) + '</span>';
+        formError(err, res.error);
         return;
       }
       authSucceeded('Password updated. You’re logged in as @' + res.user.username + '.');
-    });
+    }
 
     d.addEventListener('close', () => {
       if (d.returnValue !== 'success') pendingAction = null;
@@ -893,13 +842,10 @@
   }
 
   function authSucceeded(message) {
-    $$('form', authDialog).forEach((f) => f.reset());
+    // Empty the forms and put their messages back to the hints (js/validation.js).
+    $$('form', authDialog).forEach((f) => { f.reset(); F.validation.reset(f); });
     $$('.pw-rules li', authDialog).forEach((l) => { l.className = ''; l.querySelector('.i').className = 'i i-circle'; });
-    $$('#su-match, #fp-match', authDialog).forEach((m) => { m.className = 'hint'; m.textContent = ''; });
     $$('input', authDialog).forEach((i) => { i.removeAttribute('aria-invalid'); delete i.dataset.touched; });
-    const msg = $('#su-username-msg', authDialog);
-    msg.className = 'hint';
-    msg.textContent = '3–20 characters: letters, numbers, _ and .';
     const action = pendingAction;
     pendingAction = null;
     authDialog.close('success');
@@ -1553,12 +1499,34 @@
   });
 
   /* ======================================================================
+   * Highlight effect (jQuery UI): draws the eye to something that just changed
+   * or that a link pointed to. Its background flashes the accent colour and fades
+   * back. jQuery animations are switched off for people who ask for less motion.
+   * ==================================================================== */
+
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = () => motionQuery.matches;
+  const syncJqueryMotion = () => { if (window.jQuery) window.jQuery.fx.off = motionQuery.matches; };
+  syncJqueryMotion();
+  motionQuery.addEventListener('change', syncJqueryMotion);
+
+  function highlight(el, duration = 1600) {
+    const jq = window.jQuery;
+    if (!el || !jq || !jq.fn.effect || reducedMotion()) return;
+    const target = jq(el).stop(true, true);
+    // jQuery Color (part of jQuery UI's effects): on a solid background, such as a card,
+    // mix the see-through accent into it, so the card doesn't turn see-through as it flashes.
+    let color = jq.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent-soft').trim());
+    const base = jq.Color(target.css('backgroundColor'));
+    if (base.alpha() === 1) color = color.blend(base);
+    target.effect('highlight', { color: color.toRgbaString(), easing: 'easeOutQuad' }, duration);
+  }
+
+  /* ======================================================================
    * Segmented controls: one highlight ("thumb") slides to the pressed option.
    * Works for every .seg on the page, including ones rendered later, because it
    * follows aria-pressed / aria-selected instead of needing extra calls.
    * ==================================================================== */
-
-  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function placeThumb(seg, animate) {
     const thumb = seg._thumb;
@@ -1651,7 +1619,7 @@
   F.ui = {
     modKey, $, $$, icon, avatar, avatarWith, avatarHue, imageUrl, processImage, roleBadge, staffBadge, statusPill, timeHtml, feedUrl, catPill, langPill, tagPill, diffPill, highlightText,
     voteHtml, syncVoteControls, postCard, emptyState, toast, flash, confirm, makeDialog, copyText, openPopup, closePopup,
-    openAuth, requireAuth, renderCategoryNav, setCurrentNav, renderUserArea, reducedMotion,
+    openAuth, requireAuth, renderCategoryNav, setCurrentNav, renderUserArea, reducedMotion, highlight,
   };
 
   // Every page has <body data-page="…">; set up the shared header and sidebar.

@@ -691,9 +691,7 @@
     if (!el) return;
     el.scrollIntoView({ block: 'center' });
     el.focus({ preventScroll: true });
-    el.classList.remove('is-highlighted');
-    void el.offsetWidth; // restart the animation
-    el.classList.add('is-highlighted');
+    ui.highlight($(':scope > .comment-main', el)); // jQuery UI's highlight effect
   }
 
   function closeInline(kind) {

@@ -121,6 +121,9 @@ function check(cond, msg, extra) {
   check(await page.$eval('#su-rules [data-rule="length"]', (li) => !li.classList.contains('ok')), 'length rule not met yet');
   await page.fill('#su-pw', 'hunter22x');
   check(await page.$$eval('#su-rules li.ok', (l) => l.length) === 3, 'all rules met live');
+  await page.fill('#su-pw2', 'hunter');
+  check(/Keep typing/.test(await page.textContent('#su-match')), 'a correct start of the confirmation says “Keep typing…”', await page.textContent('#su-match'));
+  check(await page.getAttribute('#su-pw2', 'aria-invalid') !== 'true', 'and isn’t marked as an error yet');
   await page.fill('#su-pw2', 'hunter22y');
   await page.press('#su-pw2', 'Tab');
   check(/don't match/.test(await page.textContent('#su-match')), 'mismatch shown', await page.textContent('#su-match'));
